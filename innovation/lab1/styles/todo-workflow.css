@@ -1,0 +1,86 @@
+.todo-mode { display:flex; gap:6px; align-items:center; margin:0 0 10px; min-width:0 }
+.todo-mode button,.todo-select,.todo-all {
+  min-height:44px; padding:4px 10px; border:1px solid transparent;
+  border-radius:9px; background:transparent; color:var(--text-2); font-weight:650;
+}
+.todo-mode button[aria-pressed="true"],.todo-select[aria-pressed="true"] {
+  color:var(--text); background:var(--primary-soft); border-color:var(--line);
+}
+.todo-mode #open-message-workbench { margin-left:auto; white-space:nowrap; flex:none; padding-inline:6px }
+.todo-mode button:focus-visible,.todo-selection button:focus-visible,.todo-all:focus-within {
+  outline:2px solid var(--primary-strong); outline-offset:2px;
+}
+.todo-composer__head,.todo-journal-add { display:none }
+.todo-all { display:inline-flex; align-items:center; gap:4px; cursor:pointer; padding-inline:4px }
+.todo-all input { width:16px; height:16px; accent-color:var(--primary-strong) }
+.todo-selection {
+  display:flex; justify-content:space-between; align-items:center; gap:8px;
+  margin-top:8px; padding:4px 4px 4px 12px;
+  border-radius:11px; background:var(--primary-soft); color:var(--text);
+}
+.todo-selection button {
+  min-height:44px; padding:0 10px; border:1px solid var(--line); border-radius:8px;
+  background:var(--surface); color:var(--text); font-weight:700; cursor:pointer;
+}
+#todo-list .todo.is-selected { background:var(--primary-soft); border-color:var(--primary-strong) }
+#todo-list .todo { animation:none }
+[data-todo-mode="list"] #todo-list {
+  gap:0; overflow:hidden; border:1px solid var(--line); border-radius:12px; background:var(--surface);
+}
+[data-todo-mode="list"] #todo-list:empty { display:none }
+[data-todo-mode="list"] #todo-list .todo {
+  border:0; border-radius:0; box-shadow:none; padding-block:8px;
+}
+[data-todo-mode="list"] #todo-list .todo + .todo { border-top:1px solid var(--line) }
+[data-todo-mode="list"] #todo-list .todo__meta { margin-top:1px }
+.todo-selection { position:sticky; bottom:calc(67px + var(--safe-bottom, 0px)); z-index:25 }
+.todo-group-heading { list-style:none; padding:6px 2px 0; margin-top:7px }
+.todo-group-heading h2 { margin:0; font-size:16px; line-height:1.35; color:var(--text); font-weight:700 }
+.todo-extra-today { color:var(--primary-strong); font-size:12px }
+[data-todo-mode="journal"] #todo-list .todo[data-todo-group="today"] { background:var(--primary-soft) }
+[data-todo-mode="journal"] #sort-btn-active,[data-todo-mode="journal"] #todo-select { display:none }
+[data-todo-mode="journal"] .todo-journal-add { display:block; min-height:46px; margin:14px 0 10px auto }
+[data-todo-mode="journal"] #todo-composer-scrim {
+  position:fixed; inset:0; z-index:74; background:rgba(25,32,58,.42);
+}
+[data-todo-mode="journal"] .todo-composer {
+  position:fixed; inset:auto 0 0; z-index:75;
+  padding:12px 16px calc(12px + var(--safe-bottom, 0px));
+  border:1px solid var(--line); border-radius:17px 17px 0 0; background:var(--surface);
+  max-height:calc(100% - var(--safe-top, 0px) - 10px); overflow:auto;
+  overscroll-behavior:contain;
+}
+[data-todo-mode="journal"] .todo-composer__head {
+  display:flex; align-items:center; justify-content:space-between;
+  margin-bottom:6px; color:var(--text); font-size:17px;
+}
+.todo-composer__head button {
+  min-width:44px; min-height:44px; border:0; border-radius:9px;
+  background:var(--primary-soft); color:var(--text); font-size:22px; cursor:pointer;
+}
+@media (min-width:700px) {
+  [data-todo-mode="journal"] .todo-composer { max-width:640px; margin:auto }
+}
+@media (max-width:390px) {
+  .todo-mode { gap:2px }
+  .todo-mode button { padding-inline:7px }
+  .todo-mode #open-message-workbench { font-size:12px }
+  .summary { flex-wrap:wrap; row-gap:4px }
+}
+html:root body #view-todo { padding-bottom:calc(83px + var(--safe-bottom, 0px)) }
+html:root body #view-todo .segbar {
+  position:fixed; left:0; right:0; bottom:0; z-index:30; width:100%; max-width:640px;
+  margin:0 auto; padding:3px 8px calc(4px + var(--safe-bottom, 0px));
+  border:0; border-top:1px solid var(--line); border-radius:0; background:var(--surface);
+}
+html:root body #view-todo .segbar__btn {
+  min-height:51px; height:auto; padding:4px; gap:2px 4px; flex-wrap:wrap;
+  align-content:center; font-size:12px; border-radius:9px; box-shadow:none;
+}
+html:root body #view-todo .segbar__btn::before { width:100%; text-align:center; line-height:1; font-size:17px }
+html:root body #tab-todos::before { content:"☷" }
+html:root body #tab-archive::before { content:"✓" }
+html:root body #tab-memos::before { content:"▤" }
+html:root body #view-todo .segbar__btn.is-active { background:var(--primary-soft); box-shadow:none }
+html[data-kb="open"]:root body #view-todo .segbar:not(:focus-within) { visibility:hidden }
+#toast { bottom:calc(72px + var(--safe-bottom, 0px)) }

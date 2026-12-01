@@ -1,0 +1,465 @@
+--- a/assets/index.html
++++ b/assets/index.html
+@@ -4,10 +4,9 @@
+   <meta charset="UTF-8" />
+   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+   <meta name="theme-color" content="#f4f6fb" />
+-  <meta name="description" content="记一下，随手记语音、笔记和待办，需要时设置提醒。" />
++  <meta name="description" content="记一下，随手记下语音、笔记和待办，需要时设置提醒。" />
+   <title>记一下</title>
+-  <link rel="icon" href="brand/app-icon.png" type="image/png" />
+-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23f55b23'/%3E%3Crect x='7.5' y='8' width='17' height='16' rx='3.5' fill='white' transform='rotate(-4 16 16)'/%3E%3Cpath d='M11.5 16.2l3.4 3.3 6-6.5' fill='none' stroke='%23f55b23' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round' transform='rotate(-4 16 16)'/%3E%3Cpath d='M21 24.5c1.8-.4 3.1-1.7 3.5-3.5l-3.5 1z' fill='white'/%3E%3C/svg%3E" />
++  <link rel="icon" href="brand/app-icon-32.png" type="image/png" sizes="32x32" />
+   <link rel="stylesheet" href="styles.css?v=1073" />
+   <style>
+     @font-face {
+@@ -22,6 +21,8 @@
+   <link rel="stylesheet" href="button-theme.css?v=20261026" />
+   <link rel="stylesheet" href="guide-v2.css?v=20261026" />
+   <link rel="stylesheet" href="message-workbench.css?v=2" />
++  <link rel="stylesheet" href="todo-workflow.css" />
++  <link rel="stylesheet" href="todo-workflow-bright.css" />
+ </head>
+ <body>
+   <div class="app">
+@@ -30,9 +31,14 @@
+     <section class="view" id="view-auth" aria-label="账号登录">
+       <div class="auth">
+         <div class="auth__brand">
+-          <div class="auth__logo" aria-hidden="true"><img width="40" height="40" src="brand/app-icon.png" alt="" /></div>
++          <div class="auth__logo" aria-hidden="true">
++            <img width="54" height="54" src="brand/app-icon-192.png" alt="" />
++          </div>
+           <h1 class="auth__title">记一下</h1>
+-          <p class="auth__subtitle">把今天要做的事，一件一件变少</p>
++          <p class="auth__subtitle">语音、笔记和提醒</p>
++          <img class="auth__cover" src="assets/封面.png"
++               onerror="this.onerror=null;this.src='封面.png'"
++               alt="" />
+         </div>
+ 
+         <div class="card auth__card">
+@@ -102,7 +108,7 @@
+     </section>
+ 
+     <!-- ==================== 待办清单 / 已办 ==================== -->
+-    <section class="view is-hidden" id="view-todo" aria-label="今日待办清单">
++    <section class="view is-hidden" id="view-todo" aria-label="记一下">
+       <header class="topbar">
+         <div class="topbar__main">
+           <h1 class="topbar__title">记一下</h1>
+@@ -134,7 +140,7 @@
+         <div class="segbar" role="tablist" aria-label="切换视图">
+           <button type="button" class="segbar__btn is-active" id="tab-todos"
+                   role="tab" aria-selected="true" aria-controls="panel-todos">
+-            <span>待办</span>
++            <span>今日待办</span>
+             <span class="segbar__badge is-hidden" id="badge-todos">0</span>
+           </button>
+           <button type="button" class="segbar__btn" id="tab-archive"
+@@ -150,7 +156,18 @@
+         </div>
+ 
+         <!-- ---------- 待办面板 ---------- -->
+-        <section class="panel" id="panel-todos" role="tabpanel" aria-labelledby="tab-todos">
++        <section class="panel" id="panel-todos" role="tabpanel" aria-labelledby="tab-todos" data-todo-mode="list">
++          <div class="todo-mode" role="group" aria-label="待办显示方式">
++            <button type="button" id="todo-mode-journal" aria-pressed="false">日程</button>
++            <button type="button" id="todo-mode-list" aria-pressed="true">清单</button>
++            <button type="button" class="optlink" id="open-message-workbench">消息提醒与词库</button>
++          </div>
++          <div id="todo-composer-scrim" class="is-hidden" aria-hidden="true"></div>
++          <div id="todo-composer" class="todo-composer">
++          <div class="todo-composer__head">
++            <strong id="todo-composer-title">新待办</strong>
++            <button type="button" id="todo-composer-close" aria-label="关闭新增待办">×</button>
++          </div>
+           <form class="addbar" id="form-add" novalidate>
+             <input class="addbar__input" id="new-todo" type="text" placeholder="今天要做点什么？"
+                    autocomplete="off" enterkeyhint="done"
+@@ -212,7 +229,6 @@
+               </svg>
+               <span>添加附件</span>
+             </button>
+-            <button type="button" class="optlink" id="open-message-workbench">消息提醒与词库</button>
+                     </div>
+           <p class="addbar__hint" id="add-hint" role="alert"></p>
+           <section class="time-suggestions is-hidden" id="add-digit-fix" aria-label="待办语音数字核对">
+@@ -233,6 +249,7 @@
+             </div>
+           </section>
+ 
++          </div>
+           <div class="summary">
+             <span class="summary__text" id="summary-text">剩余 0 项</span>
+             <div class="summary__acts">
+@@ -243,11 +260,18 @@
+                         stroke-width="2" stroke-linecap="round" />
+                 </svg>
+               </button>
++              <button type="button" class="todo-select" id="todo-select" aria-pressed="false">选择</button>
++              <label class="todo-all is-hidden" id="todo-all-wrap"><input type="checkbox" id="todo-all">全选</label>
+               <button type="button" class="summary__clear is-hidden" id="clear-done">清除已完成</button>
+             </div>
+           </div>
+ 
+           <ul class="todo-list" id="todo-list"></ul>
++          <div class="todo-selection is-hidden" id="todo-selection">
++            <output id="todo-selection-count" aria-live="polite"></output>
++            <button type="button" id="todo-selection-complete">完成所选</button>
++          </div>
++          <button type="button" class="btn btn--primary todo-journal-add" id="todo-journal-add">＋ 新待办</button>
+ 
+           <div class="empty is-hidden" id="empty-state">
+             <svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
+--- a/assets/js/app.js
++++ b/assets/js/app.js
+@@ -82,6 +82,10 @@
+   var toastTimer = null;
+   var tickTimer = null;
+   var currentPanel = 'todos'; /* 'todos' | 'archive' */
++  var todoMode = 'list';
++  var todoDay = null;
++  var selectingTodos = false;
++  var selectedTodos = new Set();
+   var archiveSelection = {}; /* 已办里被勾选的记录 id，仅存活于当前会话 */
+   var confirmResolve = null;
+ 
+@@ -745,9 +749,16 @@
+     var check = document.createElement('input');
+     check.type = 'checkbox';
+     check.className = 'todo__check';
+-    check.checked = todo.done;
+-    check.setAttribute('aria-label', todo.done ? '退回待办' : '确认完成');
+-    check.addEventListener('change', function () { toggleTodo(todo.id); });
++    check.checked = todo.done || selectedTodos.has(todo.id);
++    check.setAttribute('aria-label', todo.done ? '退回待办' : selectingTodos ? '选择「' + truncate(todo.text, 20) + '」' : '确认完成');
++    li.classList.toggle('is-selected', selectedTodos.has(todo.id));
++    check.addEventListener('change', function () {
++      if (!selectingTodos) return toggleTodo(todo.id);
++      if (check.checked) selectedTodos.add(todo.id);
++      else selectedTodos.delete(todo.id);
++      li.classList.toggle('is-selected', check.checked);
++      paintTodoSelection();
++    });
+ 
+     var body = document.createElement('div');
+     body.className = 'todo__body';
+@@ -862,14 +873,141 @@
+     } else {
+       show(el.emptyState, false);
+       var fragment = document.createDocumentFragment();
+-      for (var k = 0; k < pending.length; k++) {
+-        fragment.appendChild(createItemElement(pending[k]));
+-      }
++      if (todoMode === 'journal') renderTodoJournal(fragment, pending);
++      else pending.forEach(function (todo) { fragment.appendChild(createItemElement(todo)); });
+       el.todoList.appendChild(fragment);
+     }
+ 
+     renderSummary();
++    paintTodoSelection();
+     updateCountdowns(Date.now());
++  }
++
++  function nextTodoTime(todo) {
++    return Math.min.apply(null, [todo.dueAt || Infinity].concat(todo.extraTimes || []));
++  }
++
++  function renderTodoJournal(fragment, pending) {
++    var today = new Date(Date.now());
++    var start = +dayStart(today, 0), end = +dayStart(today, 1);
++    todoDay = start;
++    var groups = { today: [], anytime: [], other: [] };
++    pending.forEach(function (todo) {
++      var reminders = [todo.dueAt].concat(todo.extraTimes || []).filter(Number.isFinite);
++      var todayAt = Math.min.apply(null, reminders.filter(function (when) { return when >= start && when < end; }));
++      var group = todayAt !== Infinity ? 'today' : reminders.length ? 'other' : 'anytime';
++      groups[group].push({ todo: todo, at: group === 'today' ? todayAt : nextTodoTime(todo) });
++    });
++    groups.today.sort(function (a, b) { return a.at - b.at; });
++    groups.other.sort(function (a, b) { return a.at - b.at; });
++    [['today', '今天有提醒'], ['anytime', '随时可做'], ['other', '其他提醒']].forEach(function (section) {
++      var rows = groups[section[0]];
++      if (!rows.length) return;
++      var separator = document.createElement('li');
++      separator.className = 'todo-group-heading';
++      var heading = document.createElement('h2');
++      heading.textContent = section[1];
++      separator.appendChild(heading);
++      fragment.appendChild(separator);
++      rows.forEach(function (row) {
++        var node = createItemElement(row.todo);
++        node.dataset.todoGroup = section[0];
++        if (section[0] === 'today' && row.at !== row.todo.dueAt) {
++          var time = document.createElement('span');
++          time.className = 'todo-extra-today';
++          time.textContent = '今天 ' + new Date(row.at).toLocaleTimeString('zh-CN', { hour:'2-digit', minute:'2-digit', hour12:false });
++          node.querySelector('.todo__meta').prepend(time);
++        }
++        fragment.appendChild(node);
++      });
++    });
++  }
++
++  function openTodoComposer(open, restoreFocus) {
++    if (todoMode !== 'journal') return;
++    var composer = $('todo-composer');
++    show(composer, open);
++    show($('todo-composer-scrim'), open);
++    if (open) {
++      composer.setAttribute('role', 'dialog');
++      composer.setAttribute('aria-labelledby', 'todo-composer-title');
++      el.newTodo.focus();
++    } else {
++      if (composer.contains(document.activeElement)) document.activeElement.blur();
++      if (restoreFocus) $('todo-journal-add').focus();
++    }
++  }
++
++  function switchTodoMode(mode) {
++    if (mode === todoMode) return;
++    openTodoComposer(false);
++    selectingTodos = false;
++    selectedTodos.clear();
++    todoMode = mode;
++    el.panelTodos.dataset.todoMode = mode;
++    $('todo-mode-journal').setAttribute('aria-pressed', String(mode === 'journal'));
++    $('todo-mode-list').setAttribute('aria-pressed', String(mode === 'list'));
++    $('todo-composer').removeAttribute('role');
++    $('todo-composer').removeAttribute('aria-labelledby');
++    show($('todo-composer'), mode === 'list');
++    renderList();
++  }
++
++  function paintTodoSelection() {
++    var pending = state.todos.filter(function (todo) { return !todo.done; });
++    var live = new Set(pending.map(function (todo) { return todo.id; }));
++    selectedTodos.forEach(function (id) { if (!live.has(id)) selectedTodos.delete(id); });
++    var button = $('todo-select');
++    button.setAttribute('aria-pressed', String(selectingTodos));
++    button.textContent = selectingTodos ? '取消选择' : '选择';
++    var all = $('todo-all');
++    all.checked = pending.length > 0 && selectedTodos.size === pending.length;
++    all.indeterminate = selectedTodos.size > 0 && !all.checked;
++    all.disabled = !pending.length;
++    show($('todo-all-wrap'), selectingTodos);
++    show($('todo-selection'), selectingTodos && !!selectedTodos.size);
++    $('todo-selection-count').textContent = '已选 ' + selectedTodos.size + ' 项';
++  }
++
++  function completeSelectedTodos() {
++    var ids = new Set(selectedTodos);
++    var user = state.user;
++    if (!ids.size) return;
++    askConfirm({
++      title: '完成所选待办？',
++      text: '确认后，所选待办会移入已办，并取消其未触发的提醒。',
++      okText: '完成所选',
++      tone: 'primary'
++    }).then(function (choice) {
++      if (choice !== 'ok' || state.user !== user) return;
++      var now = Date.now();
++      var previous = [];
++      state.todos.forEach(function (todo) {
++        if (!todo.done && ids.has(todo.id)) {
++          previous.push({ todo:todo, completedAt:todo.completedAt, updatedAt:todo.updatedAt });
++          todo.done = true;
++          todo.completedAt = now;
++          todo.updatedAt = now;
++        }
++      });
++      if (!previous.length) return;
++      if (!saveTodos()) {
++        previous.forEach(function (entry) {
++          entry.todo.done = false;
++          entry.todo.completedAt = entry.completedAt;
++          entry.todo.updatedAt = entry.updatedAt;
++        });
++        toast('保存失败，请重试');
++        return;
++      }
++      selectedTodos.clear();
++      selectingTodos = false;
++      renderList();
++      refreshArchiveIfVisible();
++      tick();
++      $('todo-select').focus();
++      toast('已完成 ' + previous.length + ' 项待办');
++    });
+   }
+ 
+   function itemNode(todo) {
+@@ -882,7 +1020,8 @@
+     { key: 'createdDesc', label: '创建时间 · 最近在前' },
+     { key: 'createdAsc', label: '创建时间 · 最早在前' },
+     { key: 'titleAsc', label: '标题 · A → Z' },
+-    { key: 'titleDesc', label: '标题 · Z → A' }
++    { key: 'titleDesc', label: '标题 · Z → A' },
++    { key: 'dueAsc', label: '提醒时间 · 由早到晚' }
+   ];
+ 
+   /** 按标题排序（中文按拼音，数字按数值，忽略大小写） */
+@@ -894,6 +1033,12 @@
+ 
+   /** 就地排序传入的数组副本 */
+   function applySort(items, key) {
++    if (key === 'dueAsc') {
++      items.sort(function (a, b) {
++        return (nextTodoTime(a) - nextTodoTime(b)) || ((b.createdAt || 0) - (a.createdAt || 0));
++      });
++      return;
++    }
+     var field = key === 'createdDesc' || key === 'createdAsc' ? 'createdAt' : 'text';
+     var desc = key === 'createdDesc' || key === 'titleDesc';
+     items.sort(function (a, b) {
+@@ -916,6 +1061,7 @@
+     var current = prefs.sort[target];
+     var frag = document.createDocumentFragment();
+     for (var i = 0; i < SORT_OPTIONS.length; i++) {
++      if (target === 'archive' && SORT_OPTIONS[i].key === 'dueAsc') continue;
+       (function (opt) {
+         var btn = document.createElement('button');
+         btn.type = 'button';
+@@ -953,7 +1099,7 @@
+   /* ------------------------------------------------------------ 功能指引 */
+ 
+   var GUIDE_ITEMS = global.GuideV2 ? global.GuideV2.items : [
+-    { img: 'guide/01.png', title: '欢迎使用今日待办', text: '把今天要做的事，一件一件变少。' },
++    { img: 'guide/01.png', title: '欢迎使用记一下', text: '通过语音、笔记和待办记下需要留住的内容。' },
+     { img: 'guide/02.png', title: '添加待办', text: '在输入框写下要做的，点 + 加入列表。' },
+     { img: 'guide/03.png', title: '设置提醒时间', text: '给任务加上时间，到点自动弹窗提醒。' },
+     { img: 'guide/04.png', title: '完成与已办', text: '打勾并确认完成，任务收进「已办」存档，可随时退回。' },
+@@ -1120,8 +1266,7 @@
+     li.classList.toggle('is-done', todo.done);
+     var check = li.querySelector('.todo__check');
+     if (check) {
+-      check.checked = todo.done;
+-      check.setAttribute('aria-label', todo.done ? '退回待办' : '确认完成');
++      check.checked = todo.done || selectedTodos.has(todo.id);
+     }
+     paintCountdown(todo, Date.now());
+   }
+@@ -1636,6 +1781,7 @@
+     if (document.hidden) return;
+     renderDate();
+     var now = Date.now();
++    if (todoMode === 'journal' && todoDay !== +dayStart(new Date(now), 0) && el.todoList.querySelector('.todo')) renderList();
+     updateCountdowns(now);
+     checkReminders(now);
+   }
+@@ -1921,7 +2067,8 @@
+       return;
+     }
+ 
+-    syncItemTime(todo);
++    if (todoMode === 'journal' || prefs.sort.active === 'dueAsc') renderList();
++    else syncItemTime(todo);
+     toast(dueAt === null
+       ? '已清除提醒时间'
+       : '提醒时间已设为 ' + dueTextOf({ dueAt: dueAt, dueFuzzy: todo.dueFuzzy }));
+@@ -1948,6 +2095,7 @@
+ 
+   function switchPanel(which) {
+     var view = which === 'archive' ? 'archive' : (which === 'memos' ? 'memos' : 'todos');
++    if (view !== 'todos') openTodoComposer(false);
+     currentPanel = view;
+     var toArchive = view === 'archive';
+     var toMemos = view === 'memos';
+@@ -1974,6 +2122,9 @@
+   /** 退出登录 / 换账号时把已办的选中状态清干净 */
+   function resetArchiveView() {
+     archiveSelection = {};
++    selectedTodos.clear();
++    selectingTodos = false;
++    openTodoComposer(false);
+     if (confirmResolve) settleConfirm('cancel');
+     if (el.archiveList) el.archiveList.textContent = '';
+     switchPanel('todos');
+@@ -1990,7 +2141,7 @@
+     resetMemoView();
+     show(el.viewTodo, false);
+     show(el.viewAuth, true);
+-    document.title = '今日待办 · 登录';
++    document.title = '记一下 · 登录';
+   }
+ 
+   function clearReminders() {
+@@ -2024,7 +2175,7 @@
+ 
+     show(el.viewAuth, false);
+     show(el.viewTodo, true);
+-    document.title = '今日待办';
++    document.title = '记一下';
+ 
+     startTicking();
+     tick();
+@@ -6843,7 +6994,7 @@
+     var now = new Date();
+     var stamp = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate()) +
+       ' ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+-    return '你是「今日待办」App 里的语音助手，负责把一句口语变成实际的待办操作。\n' +
++    return '你是「记一下」App 里的语音助手，负责把一句口语变成实际的待办操作。\n' +
+       '现在是 ' + stamp + '（星期' + '日一二三四五六'.charAt(now.getDay()) + '），时间一律按本地时间算。\n' +
+       '只输出一个 JSON 对象，不要解释、不要代码块，字段如下：\n' +
+       '{"action":"create|complete|delete|query|reply","text":"create 时的待办标题",' +
+@@ -7686,6 +7837,7 @@
+     clearVoiceDraft();   /* 已填入待办栏，草稿不再恢复 */
+     if (el.newTodo) {
+       el.newTodo.value = prepareAddVoiceDigits(text);
++      openTodoComposer(true);
+       try {
+         el.newTodo.dispatchEvent(new global.Event('input', { bubbles: true }));
+       } catch (error) { /* 事件失败不影响填字 */ }
+@@ -9820,6 +9972,30 @@
+ 
+     el.tabTodos.addEventListener('click', function () { switchPanel('todos'); });
+     el.tabArchive.addEventListener('click', function () { switchPanel('archive'); });
++    var bottomNav = el.tabTodos.parentElement;
++    bottomNav.parentElement.appendChild(bottomNav);
++    $('todo-mode-journal').addEventListener('click', function () { switchTodoMode('journal'); });
++    $('todo-mode-list').addEventListener('click', function () { switchTodoMode('list'); });
++    $('todo-journal-add').addEventListener('click', function () { openTodoComposer(true); });
++    $('todo-composer-close').addEventListener('click', function () { openTodoComposer(false, true); });
++    $('todo-composer-scrim').addEventListener('click', function () { openTodoComposer(false, true); });
++    $('todo-composer').addEventListener('keydown', function (event) {
++      if (event.key === 'Escape' && todoMode === 'journal') {
++        event.stopPropagation();
++        openTodoComposer(false, true);
++      }
++    });
++    $('todo-select').addEventListener('click', function () {
++      selectingTodos = !selectingTodos;
++      selectedTodos.clear();
++      renderList();
++    });
++    $('todo-all').addEventListener('change', function (event) {
++      selectedTodos.clear();
++      if (event.target.checked) state.todos.forEach(function (todo) { if (!todo.done) selectedTodos.add(todo.id); });
++      renderList();
++    });
++    $('todo-selection-complete').addEventListener('click', completeSelectedTodos);
+ 
+     el.archiveAll.addEventListener('change', function () {
+       toggleArchiveAll(el.archiveAll.checked);
+@@ -9835,7 +10011,8 @@
+         : addTodo(el.newTodo.value);
+       if (added) {
+         el.newTodo.value = '';
+-        el.newTodo.focus();
++        if (todoMode === 'journal') openTodoComposer(false, true);
++        else el.newTodo.focus();
+       }
+     });
+ 
+@@ -10641,6 +10818,10 @@
+     }
+     if (el.userMenu && !el.userMenu.classList.contains('is-hidden')) {
+       closeUserMenu();
++      return true;
++    }
++    if (todoMode === 'journal' && currentPanel === 'todos' && !$('todo-composer').classList.contains('is-hidden')) {
++      openTodoComposer(false, true);
+       return true;
+     }
+     if (currentPanel === 'archive' && el.viewTodo && !el.viewTodo.classList.contains('is-hidden')) {

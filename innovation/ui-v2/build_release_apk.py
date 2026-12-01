@@ -1,4 +1,4 @@
-"""Prepare the signed-channel UI10 payload from the verified UI9 release."""
+"""Prepare the signed-channel UI11 payload from the verified UI10 release."""
 
 import argparse
 from hashlib import file_digest
@@ -13,10 +13,10 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent / 'lab1'))
 from build_android_test import chunks, pack_pool, signed_metadata, string_pool
 
-BASE_HASH = '231531ba01b4207a3efb1eda79aab6338c7bfd55305c8037911590cfc26a800a'
+BASE_HASH = 'c4904e3fe595d7b0f344b57bf811feaff73a08ae765e29d7583888ab66afda6b'
 BRAND = '记一下'
-VERSION = '1.0.68-ui10'
-VERSION_CODE = 70
+VERSION = '1.0.68-ui11'
+VERSION_CODE = 71
 
 
 def update_manifest(raw):
@@ -24,10 +24,9 @@ def update_manifest(raw):
     parts = list(chunks(data, 8))
     _, _, pool_offset, pool_length = parts[0]
     strings = string_pool(data, pool_offset)
-    assert strings.count('1.0.68-ui9') == 1
+    assert strings.count('1.0.68-ui10') == 1 and strings.count(BRAND) == 1
     names = strings.copy()
-    names[names.index('1.0.68-ui9')] = VERSION
-    names.append(BRAND)
+    names[names.index('1.0.68-ui10')] = VERSION
     updated = set()
     for kind, _, offset, _ in parts:
         if kind != 0x0102:
@@ -38,11 +37,11 @@ def update_manifest(raw):
             attribute = offset + 16 + start + index * width
             name = strings[unpack_from('<I', data, attribute + 4)[0]]
             if (node, name) == ('manifest', 'versionCode'):
-                assert unpack_from('<I', data, attribute + 16)[0] == 69
+                assert unpack_from('<I', data, attribute + 16)[0] == 70
                 pack_into('<I', data, attribute + 16, VERSION_CODE)
                 updated.add(name)
             if (node, name) == ('application', 'label'):
-                pack_into('<IHBBI', data, attribute + 8, len(strings), 8, 0, 3, len(strings))
+                assert unpack_from('<I', data, attribute + 16)[0] == strings.index(BRAND)
                 updated.add(name)
     assert updated == {'versionCode', 'label'}
     result = data[:pool_offset] + pack_pool(names) + data[pool_offset + pool_length:]
@@ -50,46 +49,18 @@ def update_manifest(raw):
     return result
 
 
-def update_colors(raw):
-    data = bytearray(raw)
-    updated = 0
-    for kind, header, offset, length in chunks(data, 12):
-        if kind != 0x0200:
-            continue
-        for subtype, subheader, relative, _ in chunks(data[offset:offset + length], header):
-            position = offset + relative
-            if subtype != 0x0201 or data[position + 8] != 1:
-                continue
-            count, first = unpack_from('<II', data, position + 12)
-            assert not data[position + 9] and count > 3
-            for key in (2, 3):
-                entry_offset = unpack_from('<I', data, position + subheader + 4 * key)[0]
-                if entry_offset == 0xFFFFFFFF:
-                    continue
-                entry = position + first + entry_offset
-                value = entry + unpack_from('<H', data, entry)[0]
-                assert data[value + 3] == 0x1c and unpack_from('<I', data, value + 4)[0] == 0xfff55b23
-                pack_into('<I', data, value + 4, 0xff5745b8)
-                updated += 1
-    assert updated == 2
-    return data
-
-
 def build(base, output):
     with base.open('rb') as handle:
         if file_digest(handle, 'sha256').hexdigest() != BASE_HASH:
-            raise ValueError('The original UI9 release has an unexpected SHA-256')
+            raise ValueError('The original UI10 release has an unexpected SHA-256')
+    new_assets = {'brand/app-icon-192.png', 'brand/app-icon-32.png', 'todo-workflow.css', 'todo-workflow-bright.css'}
     replacements = {'assets/' + name: (ROOT / 'assets' / name).read_bytes()
-                    for name in ('index.html', 'js/app.js', 'brand/app-icon.png')}
-    replacements.update({file.relative_to(ROOT / 'brand').as_posix(): file.read_bytes()
-                         for file in (ROOT / 'brand' / 'res').rglob('*.png')})
-    assert len([name for name in replacements if name.startswith('res/')]) == 10
+                    for name in new_assets | {'index.html', 'js/app.js', 'js/guide-v2.js', 'guide/01.png', 'guide/07.png'}}
 
     # Copy unchanged compressed entries byte-for-byte. This also keeps the
     # release delta small when replacing just web assets, icons and metadata.
     with ZipFile(base) as archive, base.open('rb') as handle, mmap(handle.fileno(), 0, access=ACCESS_READ) as source:
         replacements['AndroidManifest.xml'] = update_manifest(archive.read('AndroidManifest.xml'))
-        replacements['resources.arsc'] = update_colors(archive.read('resources.arsc'))
         with output.open('wb') as target:
             central = []
             central_offset = archive.start_dir
@@ -120,8 +91,8 @@ def build(base, output):
                 target.write(payload)
                 del payload
                 central.append(record)
-            assert set(replacements) == {'assets/brand/app-icon.png'}
-            for name, data in replacements.items():
+            assert set(replacements) == {'assets/' + name for name in new_assets}
+            for name, data in sorted(replacements.items()):
                 filename = name.encode('ascii')
                 crc = zlib.crc32(data)
                 offset = target.tell()

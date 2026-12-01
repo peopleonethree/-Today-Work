@@ -2,7 +2,8 @@
 //   node build.mjs            → 产出优化版（styles.css / app.js / index.html）
 //   node build.mjs --base     → 还原成原始版，用于对照测试
 // 只读 orig/，只写 assets/，不碰 G:/About。
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -52,6 +53,30 @@ const matchEol = (target, text) => toEol(text, eolOf(target));
 
 // index.html 重排选项行时用（插入的行要和目标文件行尾一致）
 const EOL = eolOf('index.html');
+
+function applyApprovedWorkflow() {
+  const stage = mkdtempSync(join(tmpdir(), 'jiyixia-workflow-'));
+  try {
+    const names = ['index.html', join('js', 'app.js')];
+    for (const name of names) {
+      const target = join(stage, 'assets', name);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, toEol(readFileSync(join(ROOT, 'assets', name), 'utf8'), '\n'));
+    }
+    execFileSync('git', ['apply', '--whitespace=nowarn', join(ROOT, 'patches', 'approved-workflow.patch')], { cwd: stage });
+    for (const name of names) {
+      const eol = name.endsWith('.js') ? '\r\n' : '\n';
+      out(name, toEol(readFileSync(join(stage, 'assets', name), 'utf8'), eol));
+    }
+  } finally {
+    rmSync(stage, { recursive: true, force: true });
+  }
+  for (const name of ['brand/app-icon-192.png', 'brand/app-icon-32.png', 'todo-workflow-bright.css',
+    'guide/01.png', 'guide/07.png', 'js/guide-v2.js']) {
+    out(name, readFileSync(join(ROOT, 'brand', 'workflow', name)));
+  }
+  out('todo-workflow.css', readFileSync(join(ROOT, '..', 'lab1', 'styles', 'todo-workflow.css')));
+}
 
 /* 静态资源：assets/ 是生成物、不入库，全新克隆里只有本脚本写出的那几个文件，
    而 index.html 还引用 js/storage.js、js/ai/*、js/data/*、message-workbench.css 等，
@@ -187,6 +212,7 @@ if (process.argv.includes('--base')) {
     .replace(/\s*<img class="auth__cover"[\s\S]*?\/>/, '')
     .replace('topbar__title">今日待办', 'topbar__title">记一下');
   out('index.html', html);
+  if (!process.env.UI_NOJS) applyApprovedWorkflow();
   // 消息工作台样式本层不改，但要跟着产物一起就位（orig/ 是冻结原件，原样写出）
   out('message-workbench.css', orig('message-workbench.css'));
   console.log('已产出优化版（styles.css +%d 行，app.js +%d 行，index.html 已调整选项行，静态资源 %d 个已就位）',

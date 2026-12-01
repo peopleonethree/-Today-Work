@@ -1,6 +1,6 @@
 # 创新版本：ui-v2 视觉层
 
-「记一下」正式版 `v1.0.68-ui10` 沿用 `com.todaytodo.app`，Android 版本代码为 70。常用词档案支持纯数字编号、查看全部字段以及软键盘打开时保存。构建网页资源后，运行 `python build_release_apk.py <ui9正式包> <unsigned.apk>`，再用 SDK 的 `zipalign` 和与 ui9 相同的发布证书签署 APK。
+「记一下」正式版 `v1.0.68-ui11` 采用独立测试版的日程和清单双模式，沿用正式包名 `com.todaytodo.app`，Android 版本代码为 71。常用词档案支持纯数字编号、查看全部字段以及软键盘打开时保存。构建网页资源后，运行 `python build_release_apk.py <ui10正式包> <unsigned.apk>`，再用 SDK 的 `zipalign` 和原正式版证书签署 APK。
 
 这是「今日待办」的**创新版本**（不改功能，只重做视觉层与交互手感）。它建立在已发布的
 `v1.0.68`（tag，提交 `9eeb101`）之上，与旧版本并存，互不影响。

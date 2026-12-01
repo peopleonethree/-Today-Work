@@ -1,0 +1,185 @@
+/* 品牌图标与待办首页视觉层。 */
+html:root body .auth__logo {
+  background: none;
+  border-radius: 14px;
+  box-shadow: none;
+}
+.auth__logo img { display: block; width: 100%; height: 100% }
+
+html:root body #view-todo {
+  --page-tint: #f7f7fd;
+  --panel-tint: #eeedfa;
+  --nav-line: #dedced;
+  --ink-spot: #483ca0;
+  --spark: #cbbffc;
+  --spark-ink: #2b2056;
+  --button-fill-start: #6651ca;
+  --button-fill-end: #5945ba;
+  --button-on-fill: #fff;
+  --button-accent-ink: #4b3da2;
+  --button-focus: #5744bc;
+  --primary-strong: #5441af;
+  --primary-soft: #eeebfb;
+  --button-soft: var(--primary-soft);
+  --brand-fill: #6651ca;
+  --brand-ink: #4b3da2;
+  --safe-nav-bottom: calc(7px + var(--safe-bottom, 0px));
+  min-height: 100vh;
+  padding-bottom: calc(102px + var(--safe-bottom, 0px));
+  background: var(--page-tint);
+}
+html[data-theme="dark"]:root body #view-todo {
+  --page-tint: #191826;
+  --panel-tint: #28253c;
+  --nav-line: #4a435e;
+  --ink-spot: #c8bcff;
+  --spark: #bfb2fb;
+  --spark-ink: #231944;
+  --button-fill-start: #bcb2ff;
+  --button-fill-end: #ae9fff;
+  --button-on-fill: #241b47;
+  --button-accent-ink: #d2c8ff;
+  --button-focus: #cabdff;
+  --primary-strong: #ccc0ff;
+  --primary-soft: #33294f;
+  --brand-fill: #c4b7ff;
+  --brand-ink: #d4caff;
+}
+html[data-theme="macaron"]:root body #view-todo {
+  --page-tint: #fff8f6;
+  --panel-tint: #f8e9f0;
+  --nav-line: #edd7e1;
+  --ink-spot: #8b3c63;
+  --spark: #f2c5dc;
+  --spark-ink: #54223c;
+  --button-fill-start: #a14c75;
+  --button-fill-end: #973d69;
+  --button-on-fill: #fff;
+  --button-accent-ink: #803454;
+  --button-focus: #a14770;
+  --primary-strong: #85385e;
+  --primary-soft: #f8e6ef;
+  --brand-fill: #a14c75;
+  --brand-ink: #85385e;
+}
+
+html:root body #view-todo .topbar {
+  margin: 0 -16px 5px;
+  padding: 16px 16px 8px;
+  background: var(--page-tint);
+}
+html:root body #view-todo .topbar__title {
+  font-size: clamp(25px, 7vw, 34px);
+  line-height: 1.12;
+  letter-spacing: -.055em;
+  font-weight: 780;
+}
+html:root body #view-todo .topbar__date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-spot);
+  margin-top: 6px;
+  font-size: 12px;
+}
+#view-todo .topbar__date::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: rotate(18deg);
+}
+html:root body #view-todo .user__btn,
+html:root body #view-todo .user__face {
+  box-shadow: none;
+  border-color: transparent;
+  background: var(--panel-tint);
+}
+html:root body #view-todo .user__btn {
+  border-radius: 11px;
+  padding-inline: 8px;
+}
+.todo-mode { gap: 3px; margin-bottom: 11px; padding-block: 1px }
+html:root body #view-todo .todo-mode button { border-radius: 10px; font-size: 13px }
+html:root body #view-todo .todo-mode button[aria-pressed="false"]:not(.optlink) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text-2);
+}
+html:root body #view-todo .todo-mode button[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--panel-tint);
+  color: var(--ink-spot);
+  box-shadow: none;
+}
+html:root body #view-todo .todo-mode button { transition: transform .12s ease }
+html:root body #view-todo #open-message-workbench {
+  color: var(--ink-spot);
+  text-decoration: none;
+  padding-inline: 6px;
+}
+
+html:root body #view-todo #form-add .addbar__input {
+  min-height: 47px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+html:root body #view-todo #add-btn,
+html:root body #view-todo .todo-journal-add {
+  background: var(--spark);
+  color: var(--spark-ink);
+  border: 1px solid transparent;
+  border-radius: 14px;
+  box-shadow: none;
+}
+html:root body #view-todo .todo-journal-add { padding-inline: 15px }
+html:root body #view-todo #form-add .addbar__mic { color: var(--ink-spot) }
+html:root body #view-todo .todo-group-heading { padding-top: 3px; margin-top: 8px }
+html:root body #view-todo .todo-group-heading h2 {
+  font-size: 16px;
+  letter-spacing: -.035em;
+}
+[data-todo-mode="journal"] #todo-list .todo[data-todo-group="today"] {
+  background: var(--panel-tint);
+  border-color: transparent;
+  box-shadow: none;
+}
+#view-todo #todo-list .todo.is-selected { background: var(--panel-tint); border-color: var(--nav-line) }
+html:root body #view-todo #todo-list .todo__check:checked {
+  background-color: var(--brand-fill);
+  border-color: var(--brand-fill);
+}
+html:root body #view-todo #todo-list .todo__check { transition: transform .13s ease }
+html:root body #view-todo #todo-list .todo__check:active { transform: scale(.87) }
+.todo-selection {
+  bottom: calc(71px + var(--safe-bottom, 0px));
+  background: var(--panel-tint);
+}
+.todo-selection button { color: var(--button-on-fill); background: var(--brand-fill); border-color: transparent }
+
+/* 底栏脱离满宽系统条，仍保留 44px 以上的点击区域。 */
+html:root body #view-todo .segbar {
+  width: calc(100% - 25px);
+  max-width: 610px;
+  bottom: var(--safe-nav-bottom);
+  padding: 3px;
+  border: 1px solid var(--nav-line);
+  border-radius: 16px;
+  box-shadow: 0 5px 16px rgba(34, 26, 66, .09);
+}
+html:root body #view-todo .segbar__btn {
+  min-height: 45px;
+  border-radius: 12px;
+  align-content: center;
+  gap: 3px 4px;
+}
+html:root body #view-todo .segbar__btn.is-active { background: var(--panel-tint); color: var(--ink-spot) }
+html:root body #view-todo .segbar__btn::before { font-size: 14px; line-height: 1; font-weight: 650 }
+html:root body #view-todo .segbar__badge { width: auto; min-width: 14px; margin-left: 0; font-size: 9px }
+#toast { bottom: calc(74px + var(--safe-bottom, 0px)) }
+@media (prefers-reduced-motion: reduce) {
+  html:root body #view-todo #todo-list .todo__check { transition: none }
+  html:root body #view-todo .todo-mode button { transition: none }
+}

@@ -1,0 +1,3 @@
+patches/approved-workflow.patch text eol=lf
+brand/workflow/todo-workflow-bright.css text eol=lf
+brand/workflow/js/guide-v2.js -text

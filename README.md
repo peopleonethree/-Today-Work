@@ -17,7 +17,7 @@ https://github.com/peopleonethree/Ji-Yi-Xia/raw/main/docs/promo-30s.mp4
 
 ## 下载
 
-最新安装包见 [Releases](https://github.com/peopleonethree/Ji-Yi-Xia/releases)。
+正式安装包见 [记一下最新版本](https://github.com/peopleonethree/Ji-Yi-Xia/releases/latest)。历史版本见 [全部发布](https://github.com/peopleonethree/Ji-Yi-Xia/releases)。
 
 ---
 

@@ -47,6 +47,7 @@
     { key: 'person', label: '人名' },
     { key: 'place', label: '地点' },
     { key: 'time', label: '时间' },
+    { key: 'number', label: '数字' },
     { key: 'term', label: '专业名词' },
     { key: 'phrase', label: '短语句子' },
     { key: 'other', label: '其他' }
@@ -129,6 +130,7 @@
   }
 
   function load() {
+    if (saveData) return normalizeData(saveData);
     var api = storageApi();
     var raw = api ? api.read(KEY, null) : memory;
     return normalizeData(raw);
@@ -137,11 +139,12 @@
   function persist(data) {
     data.updatedAt = Date.now();
     var api = storageApi();
-    if (!api) {
-      memory = data;
-      return true;
-    }
-    return api.write(KEY, data) === true;
+    if (api && api.write(KEY, data) !== true) return false;
+    if (!api) memory = data;
+    if (saveTimer) global.clearTimeout(saveTimer);
+    saveTimer = 0;
+    saveData = null;
+    return true;
   }
 
   var saveTimer = 0;
@@ -411,6 +414,8 @@
   }
 
   function guessKind(text) {
+    if (/^[\d０-９]+$/.test(text)) return 'number';
+    if (/^(?:[01]?\d|2[0-3])[:：][0-5]\d$/.test(text)) return 'time';
     return CJK_ONLY.test(text) && text.length >= 2 && text.length <= 4 ? 'person' : 'phrase';
   }
 
@@ -448,7 +453,7 @@
       };
       data.entries.push(target);
     }
-    persist(data);
+    if (!persist(data)) return null;
     renderList();
     syncCount();
     return target;
@@ -469,7 +474,7 @@
       if (!line) continue;
       var parts = line.split(/[|｜]/);
       var correct = str(parts[0], LIMITS.correct);
-      if (!correct || /^\d+$/.test(correct)) continue;
+      if (!correct) continue;
       var wrong = [];
       if (parts.length > 1) {
         var rest = parts.slice(1).join('|').split(/[、，,；;]/);
@@ -513,7 +518,7 @@
       exists[item.correct] = true;
       added++;
     }
-    persist(data);
+    if (added && !persist(data)) return { added: 0, skipped: skipped, failed: true };
     return { added: added, skipped: skipped };
   }
 
@@ -538,9 +543,10 @@
      ====================================================================== */
 
   var CSS = [
-    '#' + DLG_ID + '{width:min(94vw,40rem);max-height:88vh;overflow:auto;padding:16px;',
-    '  display:flex;flex-direction:column;',
-    '  max-height:min(88vh, calc(100dvh - 16px));',
+    '#' + DLG_ID + ':not([open]){display:none;}',
+    '#' + DLG_ID + '[open]{width:min(94vw,40rem);overflow:hidden;padding:12px;box-sizing:border-box;',
+    '  display:flex;flex-direction:column;position:fixed;inset:var(--va-top,8px) 0 auto;margin:0 auto;',
+    '  max-height:var(--va-height,calc(100dvh - 16px));',
     '  border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--text);}',
     '#' + DLG_ID + '::backdrop{background:rgba(20,26,44,.5);}',
     '#' + DLG_ID + ' h2{margin:0;font-size:16px;}',
@@ -559,8 +565,10 @@
     '#' + DLG_ID + ' .va-meta{margin:0 0 8px;color:var(--text-2);font-size:12px;}',
     '#' + DLG_ID + ' .va-list{display:flex;flex-direction:column;gap:8px;max-height:38vh;overflow:auto;',
     '  min-height:0;flex:0 1 auto;}',
-    /* 表单/批量面板展开时压缩列表，保证整弹层始终装得进视口（真机小屏实测过的问题） */
-    '#' + DLG_ID + '.is-editing .va-list{max-height:20vh;}',
+    '#' + DLG_ID + '.is-focused .va-tools,#' + DLG_ID + '.is-focused .va-list,',
+    '#' + DLG_ID + '.is-focused .va-overview,#' + DLG_ID + '.is-focused .va-actions{display:none;}',
+    '#' + DLG_ID + ' .va-status{flex:none;margin:4px 0 0;color:var(--text);font-size:12px;}',
+    '#' + DLG_ID + ' .va-status:empty{display:none;}',
     '#' + DLG_ID + ' .va-item{border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 10px;',
     '  display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;}',
     '#' + DLG_ID + ' .va-item.is-off{opacity:.55;}',
@@ -572,9 +580,13 @@
     '#' + DLG_ID + ' .va-item button{padding:0 8px;min-height:32px;font-size:12px;}',
     '#' + DLG_ID + ' .va-item button[data-danger]{color:#c0392b;border-color:rgba(192,57,43,.5);}',
     '#' + DLG_ID + ' .va-empty{color:var(--text-2);font-size:13px;padding:14px 0;text-align:center;}',
-    '#' + DLG_ID + ' .va-form{border:1px dashed var(--line);border-radius:var(--radius-sm);padding:10px;margin:10px 0 0;',
-    '  max-height:54vh;min-height:0;overflow:auto;flex:0 1 auto;}',
-    '#' + DLG_ID + ' .va-form.is-hidden,#' + DLG_ID + ' .va-bulk.is-hidden{display:none;}',
+    '#' + DLG_ID + ' .va-form{min-height:0;display:flex;flex-direction:column;}',
+    '#' + DLG_ID + ' .va-form-fields,#' + DLG_ID + ' .va-detail{min-height:0;overflow:auto;overscroll-behavior:contain;}',
+    '#' + DLG_ID + ' .va-form .va-row{flex:none;padding-top:6px;border-top:1px solid var(--line);}',
+    '#' + DLG_ID + ' .va-form.is-hidden,#' + DLG_ID + ' .va-bulk.is-hidden,#' + DLG_ID + ' .va-detail.is-hidden{display:none;}',
+    '#' + DLG_ID + ' .va-detail h3{margin:4px 0 12px;overflow-wrap:anywhere;}',
+    '#' + DLG_ID + ' .va-detail dt{font-size:12px;color:var(--text-2);}',
+    '#' + DLG_ID + ' .va-detail dd{margin:2px 0 10px;overflow-wrap:anywhere;}',
     '#' + DLG_ID + ' .va-field{margin-bottom:8px;}',
     '#' + DLG_ID + ' .va-field label{display:block;font-size:12px;color:var(--text-2);margin-bottom:4px;}',
     '#' + DLG_ID + ' .va-kinds{display:flex;gap:6px;flex-wrap:wrap;}',
@@ -617,6 +629,12 @@
 
   /* 复用页面自带的 #toast，样式与 App 内部提示一致 */
   function tip(message) {
+    var dlg = $(DLG_ID);
+    var status = $(DLG_ID + '-status');
+    if (dlg && dlg.hasAttribute('open') && status) {
+      status.textContent = message;
+      return;
+    }
     var el = $('toast');
     if (!el) return;
     el.textContent = message;
@@ -667,7 +685,7 @@
         + (rows.length !== total ? '（筛选出 ' + rows.length + ' 条）' : '');
     }
     if (!rows.length) {
-      list.innerHTML = '<p class="va-empty">' + (total ? '没有匹配的条目' : '还没有条目，点下面「新建一条」或用「从常用人名导入」') + '</p>';
+      list.innerHTML = '<p class="va-empty">' + (total ? '没有匹配的条目，可清空搜索或切换类型' : '还没有条目，点「新建一条」或「批量粘贴」') + '</p>';
       return;
     }
     list.innerHTML = rows.map(function (e) {
@@ -683,6 +701,7 @@
         '    <div class="va-sub"><span class="va-tag">' + esc(kindLabel(e.kind)) + '</span>',
         '      <span class="va-tag">命中 ' + e.hits + '</span>' + esc(sub.join('　')) + '</div>',
         '  </div>',
+        '  <button type="button" data-act="view">查看</button>',
         '  <button type="button" data-act="toggle">' + (e.enabled ? '停用' : '启用') + '</button>',
         '  <button type="button" data-act="edit">编辑</button>',
         '  <button type="button" data-act="del" data-danger>删除</button>',
@@ -695,13 +714,30 @@
   function syncEditClass() {
     var dlg = $(DLG_ID);
     if (!dlg) return;
-    var ids = [DLG_ID + '-form', DLG_ID + '-bulk', DLG_ID + '-try'];
+    var ids = [DLG_ID + '-form', DLG_ID + '-bulk', DLG_ID + '-try', DLG_ID + '-detail'];
     var open = false;
     for (var i = 0; i < ids.length; i++) {
       var panel = $(ids[i]);
       if (panel && !panel.classList.contains('is-hidden')) { open = true; break; }
     }
     dlg.classList.toggle('is-editing', open);
+    dlg.classList.toggle('is-focused', ['form', 'detail'].some(function (name) {
+      return !$(DLG_ID + '-' + name).classList.contains('is-hidden');
+    }));
+  }
+
+  function showDetail(entry) {
+    var panel = $(DLG_ID + '-detail');
+    panel.innerHTML = '<h3>' + esc(entry.correct) + '</h3><dl>' + [
+      ['类型', kindLabel(entry.kind)], ['常见误识别', entry.wrong.join('、')],
+      ['使用场景', entry.scene], ['口音差异', entry.accent], ['备注', entry.note],
+      ['纠错状态', entry.enabled ? '已启用' : '已停用']
+    ].map(function (field) {
+      return '<dt>' + field[0] + '</dt><dd>' + esc(field[1] || '未填写') + '</dd>';
+    }).join('') + '</dl><button type="button" data-detail-close>返回列表</button>';
+    panel.classList.remove('is-hidden');
+    panel.scrollTop = 0;
+    syncEditClass();
   }
 
   function openForm(entry) {
@@ -718,10 +754,8 @@
     syncKindButtons();
     form.classList.remove('is-hidden');
     syncEditClass();
-    var box = $(DLG_ID + '-correct');
-    if (box) {
-      try { box.focus(); } catch (err) { /* 忽略 */ }
-    }
+    form.querySelector('.va-form-fields').scrollTop = 0;
+    $(DLG_ID + '-status').textContent = '';
   }
 
   function closeForm() {
@@ -748,10 +782,7 @@
       tip('先填正确写法');
       return;
     }
-    if (/^\d+$/.test(correct)) {
-      tip('正确写法不能只有数字');
-      return;
-    }
+    if (state.kind === 'person' && guessKind(correct) === 'number') state.kind = 'number';
     var wrong = [];
     String(($(DLG_ID + '-wrong') || {}).value || '').split(/[\r\n、，,；;|]+/).forEach(function (item) {
       var text = str(item, LIMITS.wrongItem);
@@ -780,10 +811,12 @@
     entry.accent = str(($(DLG_ID + '-accent') || {}).value, LIMITS.accent);
     entry.note = str(($(DLG_ID + '-note') || {}).value, LIMITS.note);
     if (!persist(data)) {
-      tip('保存失败：本机存储已满');
+      tip('保存失败，请检查本机存储后重试。输入内容仍在。');
       return;
     }
     closeForm();
+    $(DLG_ID + '-search').value = '';
+    $(DLG_ID + '-kind').value = 'all';
     renderList();
     syncCount();
     tip('已保存「' + correct + '」');
@@ -847,6 +880,10 @@
       return;
     }
     var res = mergeEntries(items);
+    if (res.failed) {
+      tip('导入未保存，请检查本机存储后重试。原输入仍在。');
+      return;
+    }
     box.value = '';
     var panel = $(DLG_ID + '-bulk');
     if (panel) panel.classList.add('is-hidden');
@@ -1136,8 +1173,7 @@
       '  <h2 id="' + DLG_ID + '-title">常用词与纠错档案</h2>',
       '  <button type="button" data-close>关闭</button>',
       '</header>',
-      '<p class="va-hint">存下容易被语音识别错的词：正确写法必填，误识别与口音差异可选。<br>',
-      '  识别后会先按档案改一遍，改不动的地方你手改一次，点发送时问你要不要记住。</p>',
+      '<p class="va-hint va-overview">保存人名、地点、时间和数字。填上常见误识别，语音转写时就能按档案纠错。</p>',
       '<div class="va-tools">',
       '  <input type="search" id="' + DLG_ID + '-search" placeholder="搜正确写法 / 误识别 / 场景 / 备注">',
       '  <select id="' + DLG_ID + '-kind">' + kindOptions() + '</select>',
@@ -1147,10 +1183,11 @@
       '    <option value="new">按新增</option>',
       '  </select>',
       '</div>',
-      '<p class="va-meta" id="' + DLG_ID + '-meta"></p>',
+      '<p class="va-meta va-overview" id="' + DLG_ID + '-meta"></p>',
       '<div class="va-list" id="' + DLG_ID + '-list"></div>',
       '<div class="va-form is-hidden" id="' + DLG_ID + '-form">',
       '  <p class="va-meta" id="' + DLG_ID + '-form-title">新建条目</p>',
+      '  <div class="va-form-fields">',
       '  <div class="va-field"><label for="' + DLG_ID + '-correct">正确写法（必填）</label>',
       '    <input id="' + DLG_ID + '-correct" maxlength="' + LIMITS.correct + '" placeholder="欧阳明宇"></div>',
       '  <div class="va-field"><label>类型</label><div class="va-kinds" id="' + DLG_ID + '-kinds">',
@@ -1165,11 +1202,13 @@
       '      placeholder="n/l 不分、前后鼻音不分（填了就启用近音匹配）"></div>',
       '  <div class="va-field"><label for="' + DLG_ID + '-note">备注</label>',
       '    <input id="' + DLG_ID + '-note" maxlength="' + LIMITS.note + '" placeholder="实验室的师兄，别写成明雨"></div>',
+      '  </div>',
       '  <div class="va-row">',
       '    <button type="button" data-primary data-save>保存条目</button>',
       '    <button type="button" data-cancel>取消</button>',
       '  </div>',
       '</div>',
+      '<div class="va-detail is-hidden" id="' + DLG_ID + '-detail"></div>',
       '<div class="va-actions">',
       '  <button type="button" data-primary data-new>新建一条</button>',
       '  <button type="button" data-bulk>批量粘贴</button>',
@@ -1189,8 +1228,9 @@
       '  <div class="va-row"><button type="button" data-primary data-try-run>试跑</button></div>',
       '  <pre class="va-try-out" id="' + DLG_ID + '-try-out"></pre>',
       '</div>',
-      '<p class="va-meta"><label><input type="checkbox" id="' + DLG_ID + '-auto" style="width:auto;margin-right:6px">',
-      '  识别后自动纠错</label></p>'
+      '<p class="va-meta va-overview"><label><input type="checkbox" id="' + DLG_ID + '-auto" style="width:auto;margin-right:6px">',
+      '  识别后自动纠错</label></p>',
+      '<p class="va-status" id="' + DLG_ID + '-status" role="status" aria-live="polite"></p>'
     ].join('\n');
     return dlg;
   }
@@ -1212,10 +1252,11 @@
         var id = item ? item.getAttribute('data-id') : '';
         var act = itemBtn.getAttribute('data-act');
         if (act === 'del') askDelete(itemBtn, id);
-        else if (act === 'edit') {
+        else if (act === 'edit' || act === 'view') {
           var data = load();
           var entry = byId(data, id);
-          if (entry) openForm(entry);
+          if (entry && act === 'edit') openForm(entry);
+          else if (entry) showDetail(entry);
         } else if (act === 'toggle') toggleEntry(id);
         return;
       }
@@ -1225,6 +1266,10 @@
       else if (btn.hasAttribute('data-new')) openForm(null);
       else if (btn.hasAttribute('data-save')) submitForm();
       else if (btn.hasAttribute('data-cancel')) closeForm();
+      else if (btn.hasAttribute('data-detail-close')) {
+        $(DLG_ID + '-detail').classList.add('is-hidden');
+        syncEditClass();
+      }
       else if (btn.hasAttribute('data-bulk')) {
         var panel = $(DLG_ID + '-bulk');
         if (panel) panel.classList.toggle('is-hidden');
@@ -1253,7 +1298,11 @@
       auto.addEventListener('change', function () {
         var data = load();
         data.settings.auto = !!auto.checked;
-        persist(data);
+        if (!persist(data)) {
+          auto.checked = !auto.checked;
+          tip('设置保存失败，请重试');
+          return;
+        }
         tip(auto.checked ? '识别后会自动按档案纠错' : '已关闭自动纠错，档案仍保留');
       });
     }
@@ -1263,6 +1312,8 @@
     var dlg = $(DLG_ID);
     if (!dlg) return;
     closeForm();
+    $(DLG_ID + '-detail').classList.add('is-hidden');
+    $(DLG_ID + '-status').textContent = '';
     var auto = $(DLG_ID + '-auto');
     if (auto) auto.checked = load().settings.auto !== false;
     var bulk = $(DLG_ID + '-bulk');
@@ -1274,6 +1325,16 @@
     syncCount();
     if (typeof dlg.showModal === 'function') dlg.showModal();
     else dlg.setAttribute('open', '');
+    resizeDialog();
+  }
+
+  function resizeDialog() {
+    var dlg = $(DLG_ID);
+    if (!dlg || !dlg.hasAttribute('open')) return;
+    var viewport = global.visualViewport;
+    var height = viewport ? Math.min(global.innerHeight, viewport.height) : global.innerHeight;
+    dlg.style.setProperty('--va-height', Math.max(0, height - 16) + 'px');
+    dlg.style.setProperty('--va-top', ((viewport ? viewport.offsetTop : 0) + 8) + 'px');
   }
 
   function mount() {
@@ -1318,6 +1379,11 @@
     doc.addEventListener('click', onCapture, true);
     doc.addEventListener('keydown', onCapture, true);
     global.addEventListener('pagehide', flushPendingSave);
+    global.addEventListener('resize', resizeDialog);
+    if (global.visualViewport && typeof global.visualViewport.addEventListener === 'function') {
+      global.visualViewport.addEventListener('resize', resizeDialog);
+      global.visualViewport.addEventListener('scroll', resizeDialog);
+    }
     doc.addEventListener('visibilitychange', function () {
       if (doc.visibilityState === 'hidden') flushPendingSave();
     });

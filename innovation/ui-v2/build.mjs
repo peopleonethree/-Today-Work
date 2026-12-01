@@ -174,7 +174,19 @@ if (process.argv.includes('--base')) {
   }
   execFileSync(process.execPath, ['--check', join(ROOT, 'assets', 'js', 'app.js')], { stdio: 'inherit' });
 
-  out('index.html', moveOptions(orig('index.html')));
+  const brandIcon = readFileSync(join(ROOT, '..', '..', 'docs', 'brand-icon.png'));
+  out(join('brand', 'app-icon.png'), brandIcon);
+  const html = moveOptions(orig('index.html'))
+    .replace(/<meta name="description" content="[^"]+" \/>/,
+      '<meta name="description" content="记一下，随手记语音、笔记和待办，需要时设置提醒。" />')
+    .replace('<title>今日待办</title>', '<title>记一下</title>' + EOL +
+      '  <link rel="icon" href="brand/app-icon.png" type="image/png" />')
+    .replace(/(<div class="auth__logo" aria-hidden="true">)[\s\S]*?(<\/div>)/,
+      '$1<img width="40" height="40" src="brand/app-icon.png" alt="" />$2')
+    .replace('auth__title">今日待办', 'auth__title">记一下')
+    .replace(/\s*<img class="auth__cover"[\s\S]*?\/>/, '')
+    .replace('topbar__title">今日待办', 'topbar__title">记一下');
+  out('index.html', html);
   // 消息工作台样式本层不改，但要跟着产物一起就位（orig/ 是冻结原件，原样写出）
   out('message-workbench.css', orig('message-workbench.css'));
   console.log('已产出优化版（styles.css +%d 行，app.js +%d 行，index.html 已调整选项行，静态资源 %d 个已就位）',

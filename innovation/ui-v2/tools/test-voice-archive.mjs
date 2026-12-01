@@ -122,11 +122,13 @@ const entry = (o) => Object.assign({
 /* ---------- 七、批量解析 ---------- */
 {
   const items = VA.splitBulk('1. 欧阳明宇 | 欧阳明雨、欧阳明语\n3、毕设实物\n123\n\n李娜');
-  eq('D2 解析条数', items.length, 3);
+  eq('D2 解析条数', items.length, 4);
   eq('D2 首条正确写法', items[0].correct, '欧阳明宇');
   eq('D2 首条误识别', items[0].wrong.join('/'), '欧阳明雨/欧阳明语');
   eq('D2 行首序号不残留', items[1].correct, '毕设实物');
-  eq('D2 纯数字行丢弃', items[2].correct, '李娜');
+  eq('D2 纯数字保留', items[2].correct, '123');
+  eq('D2 纯数字分类', items[2].kind, 'number');
+  eq('D2 后续行保留', items[3]?.correct, '李娜');
   eq('D2 类型猜测（2–4 汉字→人名）', items[0].kind, 'person');
 }
 

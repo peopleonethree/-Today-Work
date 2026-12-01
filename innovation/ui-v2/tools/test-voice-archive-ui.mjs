@@ -227,10 +227,10 @@ try {
   })()`);
   await tapInView('#va-dialog [data-bulk-run]');
   await waitSaved();
-  eq('批量导入新增 2 条（纯数字行丢弃）', await evaluate(api.cdp, `(() => {
+  eq('批量导入新增 3 条（含纯数字）', await evaluate(api.cdp, `(() => {
     const d = JSON.parse(localStorage.getItem('today-todo:v1:voiceArchive'));
-    return d.entries.filter(e => e.correct === '楚星云' || e.correct === '答辩教室').length;
-  })()`), 2);
+    return d.entries.filter(e => e.correct === '楚星云' || e.correct === '答辩教室' || (e.correct === '123' && e.kind === 'number')).length;
+  })()`), 3);
   eq('批量导入不残留序号', await evaluate(api.cdp, `(() => {
     const d = JSON.parse(localStorage.getItem('today-todo:v1:voiceArchive'));
     return d.entries.some(e => e.correct === '楚星云') && d.entries.some(e => e.correct === '答辩教室');
@@ -278,7 +278,7 @@ try {
   eq('关闭后弹层隐藏', await evaluate(api.cdp, `!document.getElementById('va-dialog').open`), true);
   await tapInView('#open-voice-archive');
   await sleep(300);
-  eq('重开后条目数一致', await evaluate(api.cdp, `document.querySelectorAll('#va-dialog .va-item').length`), 4);
+  eq('重开后条目数一致', await evaluate(api.cdp, `document.querySelectorAll('#va-dialog .va-item').length`), 5);
 
   // 编辑回填
   await evaluate(api.cdp, `(() => {
@@ -352,6 +352,22 @@ try {
   }
   await waitSaved();
   eq('小屏测试数据已清理', await evaluate(api.cdp, `JSON.parse(localStorage.getItem('today-todo:v1:voiceArchive')).entries.some(e => e.correct === '键盘小屏测试词')`), false);
+
+  await tapInView('#va-dialog [data-new]');
+  await evaluate(api.cdp, `(() => {
+    document.getElementById('va-dialog-correct').value = '00110';
+    document.getElementById('va-dialog-wrong').value = '洞洞幺幺洞';
+    document.getElementById('va-dialog-scene').value = '口述编号';
+    document.getElementById('va-dialog-accent').value = '零读作洞';
+    document.getElementById('va-dialog-note').value = '保留前导零';
+  })()`);
+  await tapInView('#va-dialog [data-save]');
+  eq('数字条目和场景已落盘', await evaluate(api.cdp, `JSON.parse(localStorage.getItem('today-todo:v1:voiceArchive')).entries.some(e => e.correct === '00110' && e.kind === 'number' && e.scene === '口述编号')`), true);
+  await evaluate(api.cdp, `[...document.querySelectorAll('#va-dialog .va-item')].find(e => e.querySelector('.va-word').textContent === '00110').querySelector('[data-act="view"]').click()`);
+  eq('只读详情显示完整信息', await evaluate(api.cdp, `['00110','数字','洞洞幺幺洞','口述编号','零读作洞','保留前导零'].every(text => document.getElementById('va-dialog-detail').textContent.includes(text))`), true);
+  await tapInView('#va-dialog [data-detail-close]');
+  await tapInView('#va-dialog [data-close]');
+  eq('关闭时对话框退出布局', await evaluate(api.cdp, `getComputedStyle(document.getElementById('va-dialog')).display`), 'none');
 
   // 语音钩子
   eq('VoiceHost 已挂钩', await evaluate(api.cdp, `!!(window.VoiceHost && window.VoiceHost.__vaHooked)`), true);

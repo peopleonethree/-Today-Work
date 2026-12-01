@@ -66,10 +66,13 @@ def update_manifest(raw):
     _, _, pool_offset, pool_length = parts[0]
     strings = string_pool(data, pool_offset)
     names = [*strings, TEST_LABEL]
+    base_versions = [value for value in strings if value in {"1.0.68-ui3", "1.0.68-ui9"}]
+    if len(base_versions) != 1:
+        raise ValueError("Expected one known ui9 base manifest version name")
     replacements = {
         OLD_PACKAGE: TEST_PACKAGE,
         OLD_PACKAGE + ".messageaudio": TEST_PACKAGE + ".messageaudio",
-        "1.0.68-ui3": TEST_VERSION,
+        base_versions[0]: TEST_VERSION,
         **{name: OLD_PACKAGE + name for name in COMPONENTS},
     }
     for old, new in replacements.items():

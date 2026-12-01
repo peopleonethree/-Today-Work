@@ -16,7 +16,7 @@ APK 已在手机上独立安装并启动，装机字节和交付 APK 的 SHA-256
 
 ## 重建与测试
 
-需要 Python 3.11 或更新版本、Git 和安卓 SDK Build Tools。重建以本地的 `TodayTodo-v1.0.68-ui9.apk` 为底包，其 SHA-256 为 `97fb6e1575ee12c8b15defb48201d3141bc35f70106096461896acef781bc959`。
+需要 Python 3.11 或更新版本、Git 和安卓 SDK Build Tools。重建以本地的 `TodayTodo-v1.0.68-ui9.apk` 为底包。版本名修正后的发布包 SHA-256 为 `231531ba01b4207a3efb1eda79aab6338c7bfd55305c8037911590cfc26a800a`，也可使用旧版底包 `97fb6e1575ee12c8b15defb48201d3141bc35f70106096461896acef781bc959`。
 
 在此目录运行 `python build_android_test.py <ui9.apk> phone-unsigned.apk`。脚本验证底包哈希，应用 `workflow.patch` 并核对 `assets.sha256`，再写入测试包名、独立的内容提供者地址和启动器名称。编译后的原生 DEX、共享库和离线语音模型沿用底包。使用 SDK 的 `zipalign` 对齐，然后用本机测试证书签名并运行 `apksigner verify`。安装前可用 `aapt dump badging` 确认包名为 `com.todaytodo.lab`。
 

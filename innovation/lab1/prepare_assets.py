@@ -9,14 +9,17 @@ from zipfile import ZipFile
 
 
 HERE = Path(__file__).resolve().parent
-BASE_SHA256 = "97fb6e1575ee12c8b15defb48201d3141bc35f70106096461896acef781bc959"
+BASE_SHA256 = {
+    "97fb6e1575ee12c8b15defb48201d3141bc35f70106096461896acef781bc959",  # Original ui9 release
+    "231531ba01b4207a3efb1eda79aab6338c7bfd55305c8037911590cfc26a800a",  # Corrected versionName
+}
 PATCHED = ("index.html", "js/app.js")
 STYLES = ("todo-workflow.css", "todo-workflow-bright.css")
 
 
 def prepare(base, assets, *, web=False):
     with base.open("rb") as data:
-        if file_digest(data, "sha256").hexdigest() != BASE_SHA256:
+        if file_digest(data, "sha256").hexdigest() not in BASE_SHA256:
             raise ValueError("The base APK must match the recorded ui9 SHA-256")
 
     with ZipFile(base) as archive, TemporaryDirectory(prefix="todaytodo-lab1-") as path:

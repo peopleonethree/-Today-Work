@@ -33,8 +33,8 @@
            <h1 class="auth__title">记一下</h1>
 -          <p class="auth__subtitle">把今天要做的事，一件一件变少</p>
 +          <p class="auth__subtitle">语音、笔记和提醒</p>
-+          <img class="auth__cover" src="assets/封面.png"
-+               onerror="this.onerror=null;this.src='封面.png'"
++          <img class="auth__cover" src="brand/startup-cover.png"
++               width="1080" height="1920"
 +               alt="" />
          </div>
  

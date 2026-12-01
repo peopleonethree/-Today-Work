@@ -1,4 +1,4 @@
-"""Prepare the signed-channel UI11 release or the voice-correction preview."""
+"""Prepare unsigned APKs for the signed release channel."""
 
 import argparse
 from hashlib import file_digest
@@ -16,6 +16,8 @@ from build_android_test import chunks, pack_pool, signed_metadata, string_pool
 BASE_HASH = 'c4904e3fe595d7b0f344b57bf811feaff73a08ae765e29d7583888ab66afda6b'
 UI11_HASH = 'e63ba2b08c757c43e78f06307aaca348525155b76152ab771453f0d53b341b98'
 BRAND = '记一下'
+COVER = 'brand/startup-cover.png'
+NATIVE_COVER = 'res/drawable-nodpi/splash_cover.png'
 
 
 def update_manifest(raw, previous_version, previous_code, version, code):
@@ -48,26 +50,38 @@ def update_manifest(raw, previous_version, previous_code, version, code):
     return result
 
 
-def build(base, output, correction_preview=False):
-    if correction_preview:
+def build(base, output, correction_preview=False, cover_only=False):
+    if correction_preview or cover_only:
         expected_hash = UI11_HASH
-        versions = ('1.0.68-ui11', 71, '1.0.68-ui12-correction', 72)
-        new_assets = set()
-        web_assets = {'js/app.js'}
+        version = '1.0.68-ui11-cover' if cover_only else '1.0.68-ui12-correction'
+        versions = ('1.0.68-ui11', 71, version, 72)
+        new_assets = {COVER}
+        web_assets = new_assets | {'index.html'}
+        if correction_preview:
+            web_assets.add('js/app.js')
     else:
         expected_hash = BASE_HASH
         versions = ('1.0.68-ui10', 70, '1.0.68-ui11', 71)
-        new_assets = {'brand/app-icon-192.png', 'brand/app-icon-32.png', 'todo-workflow.css', 'todo-workflow-bright.css'}
+        new_assets = {COVER, 'brand/app-icon-192.png', 'brand/app-icon-32.png', 'todo-workflow.css', 'todo-workflow-bright.css'}
         web_assets = new_assets | {'index.html', 'js/app.js', 'js/guide-v2.js', 'guide/01.png', 'guide/07.png'}
     with base.open('rb') as handle:
         if file_digest(handle, 'sha256').hexdigest() != expected_hash:
             raise ValueError('The base release has an unexpected SHA-256')
     replacements = {'assets/' + name: (ROOT / 'assets' / name).read_bytes()
                     for name in web_assets}
+    replacements[NATIVE_COVER] = replacements['assets/' + COVER]
 
     # Copy unchanged compressed entries byte-for-byte. This also keeps the
     # release delta small when replacing just web assets, icons and metadata.
     with ZipFile(base) as archive, base.open('rb') as handle, mmap(handle.fileno(), 0, access=ACCESS_READ) as source:
+        if cover_only:
+            original = archive.read('assets/index.html').decode()
+            old_cover = ('src="assets/封面.png"\n'
+                         '               onerror="this.onerror=null;this.src=\'封面.png\'"')
+            new_cover = (f'src="{COVER}"\n'
+                         '               width="1080" height="1920"')
+            assert original.count(old_cover) == 1
+            replacements['assets/index.html'] = original.replace(old_cover, new_cover).encode()
         replacements['AndroidManifest.xml'] = update_manifest(archive.read('AndroidManifest.xml'), *versions)
         with output.open('wb') as target:
             central = []
@@ -117,6 +131,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('base', type=Path)
     parser.add_argument('output', type=Path)
-    parser.add_argument('--correction-preview', action='store_true')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--correction-preview', action='store_true')
+    modes.add_argument('--cover-only', action='store_true')
     args = parser.parse_args()
-    build(args.base, args.output, args.correction_preview)
+    build(args.base, args.output, correction_preview=args.correction_preview, cover_only=args.cover_only)

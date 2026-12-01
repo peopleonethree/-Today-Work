@@ -71,7 +71,7 @@ function applyApprovedWorkflow() {
   } finally {
     rmSync(stage, { recursive: true, force: true });
   }
-  for (const name of ['brand/app-icon-192.png', 'brand/app-icon-32.png', 'todo-workflow-bright.css',
+  for (const name of ['brand/app-icon-192.png', 'brand/app-icon-32.png', 'brand/startup-cover.png', 'todo-workflow-bright.css',
     'guide/01.png', 'guide/07.png', 'js/guide-v2.js']) {
     out(name, readFileSync(join(ROOT, 'brand', 'workflow', name)));
   }

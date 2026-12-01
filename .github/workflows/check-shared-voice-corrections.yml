@@ -1,0 +1,20 @@
+name: Validate shared voice corrections
+
+on:
+  pull_request:
+    paths:
+      - 'shared/voice-corrections.json'
+      - 'innovation/ui-v2/patches/voice-correction.js'
+      - 'innovation/ui-v2/tools/test-voice-correction.mjs'
+      - '.github/workflows/check-shared-voice-corrections.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate schema, conflicts, and privacy boundaries
+        run: node --test innovation/ui-v2/tools/test-voice-correction.mjs

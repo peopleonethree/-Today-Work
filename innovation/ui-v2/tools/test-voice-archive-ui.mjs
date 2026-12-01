@@ -369,6 +369,19 @@ try {
   await tapInView('#va-dialog [data-close]');
   eq('关闭时对话框退出布局', await evaluate(api.cdp, `getComputedStyle(document.getElementById('va-dialog')).display`), 'none');
 
+  await tapInView('#open-voice-archive');
+  const sharing = await evaluate(api.cdp, `(() => {
+    const dialog = document.getElementById('va-dialog');
+    const menu = [...dialog.querySelectorAll('button')].find(el => el.textContent === 'GitHub 共享词表');
+    menu.click();
+    const input = dialog.querySelector('[aria-label="要导入的公共词表 JSON"]');
+    input.value = JSON.stringify({schemaVersion:1,rules:[{kind:'place',correct:'西门',wrong:['西蒙']}]});
+    [...dialog.querySelectorAll('button')].find(el => el.textContent === '校验并导入').click();
+    const corrected = window.VoiceCorrection.applyExact('到西蒙集合', window.VoiceCorrection.shared().rules);
+    return corrected.text;
+  })()`);
+  eq('共享词表可以从档案导入并应用', sharing, '到西门集合');
+
   // 语音钩子
   eq('VoiceHost 已挂钩', await evaluate(api.cdp, `!!(window.VoiceHost && window.VoiceHost.__vaHooked)`), true);
   eq('引擎挂在 window 上', await evaluate(api.cdp, `typeof window.VoiceArchive.correct`), 'function');

@@ -19,6 +19,8 @@ https://github.com/peopleonethree/Ji-Yi-Xia/raw/main/docs/promo-30s.mp4
 
 正式安装包见 [记一下最新版本](https://github.com/peopleonethree/Ji-Yi-Xia/releases/latest)。历史版本见 [全部发布](https://github.com/peopleonethree/Ji-Yi-Xia/releases)。
 
+语音纠错开发预览见 [识别后纠错与公共词表](docs/语音识别后纠错.md)。
+
 ---
 
 一个充满稀奇古怪想法的备忘录，记事本，还可以发送消息，总是是一个很有用的没有用软件

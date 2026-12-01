@@ -1072,6 +1072,7 @@
     if (!host || host.__vaHooked || typeof host.result !== 'function') return false;
     var original = host.result;
     host.result = function (text) {
+      if (global.VoiceCorrection) return original.apply(this, arguments);
       var res = applyToVoice(text);
       var ret = original.call(this, res.off ? text : res.text);
       /* App 自己还会做数字/时间整理，review 框才是用户真正看到的文字，
@@ -1123,7 +1124,7 @@
 
   /* capture 阶段先于 App 自己的处理器执行：先纠错、先取最终文字 */
   function onCapture(event) {
-    if (!doc) return;
+    if (!doc || global.VoiceCorrection) return;
     var target = event.target;
     if (!target || !voiceLayerOpen()) return;
     var sendLike = false;

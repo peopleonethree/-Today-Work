@@ -3,12 +3,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {JSDOM} = require('jsdom');
 const ROOT = path.resolve(__dirname, '..');
+const ASSETS = process.env.APP_ASSETS_DIR || path.join(ROOT, 'assets');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const PREFS = 'today-todo:v1:prefs';
 
 async function make(t, options = {}) {
   const backing = options.store || {};
-  const dom = new JSDOM(fs.readFileSync(path.join(ROOT,'assets/index.html'),'utf8'),
+  const dom = new JSDOM(fs.readFileSync(path.join(ASSETS,'index.html'),'utf8'),
     {url:'https://test.invalid/',runScripts:'outside-only',pretendToBeVisual:true});
   t.after(() => dom.window.close());
   const w = dom.window;
@@ -48,17 +49,17 @@ async function make(t, options = {}) {
     transcribeSegmentLocal(rid,seq){if(native.reject)return false;native.requests.push({rid,seq});return true;}
   };
   if (options.androidHost) w.AndroidHost = options.androidHost;
-  const run = file => w.eval(fs.readFileSync(path.join(ROOT,'assets',file),'utf8'));
+  const run = file => w.eval(fs.readFileSync(path.join(ASSETS,file),'utf8'));
   run('js/storage.js');run('js/auth.js');
   if(!w.AppAuth.currentUser()) {
     assert.equal((await w.AppAuth.register('voice_test','abc12345')).ok,true);
     assert.equal((await w.AppAuth.login('voice_test','abc12345')).ok,true);
   }
   if(!backing[PREFS])backing[PREFS]=JSON.stringify({guideSeen:true,voiceTodoMode:'realtime',voiceMemoMode:'dict',voiceEngine:'local'});
-  const scripts = [...fs.readFileSync(path.join(ROOT,'assets/index.html'),'utf8').matchAll(/<script[^>]*src="([^"?]+)/g)]
+  const scripts = [...fs.readFileSync(path.join(ASSETS,'index.html'),'utf8').matchAll(/<script[^>]*src="([^"?]+)/g)]
     .map(m=>m[1]).filter(s=>!['js/storage.js','js/auth.js','js/native.js','js/app.js'].includes(s));
   for(const script of scripts)run(script);
-  const appPath=process.env.APP_SOURCE_FILE || path.join(ROOT,'assets/js/app.js');
+  const appPath=process.env.APP_SOURCE_FILE || path.join(ASSETS,'js/app.js');
   w.eval(fs.readFileSync(appPath,'utf8'));
   await sleep(70);
   const $=id=>w.document.getElementById(id);

@@ -78,6 +78,56 @@ function applyApprovedWorkflow() {
   out('todo-workflow.css', readFileSync(join(ROOT, '..', 'lab1', 'styles', 'todo-workflow.css')));
 }
 
+function applyCorrectionHooks() {
+  const name = join('js', 'app.js');
+  let script = toEol(readFileSync(join(ROOT, 'assets', name), 'utf8'), '\n');
+  const hooks = [
+    ['function openVoiceLayer(keep) {\n    if (!keep) {', `function openVoiceLayer(keep) {\n    if (!keep) {\n      if (global.VoiceCorrection) global.VoiceCorrection.reset('voice');`],
+    ['function closeVoiceLayer() {', `function closeVoiceLayer() {\n    if (global.VoiceCorrection) { global.VoiceCorrection.closeVoiceReview(); global.VoiceCorrection.reset('voice'); }`],
+    [": undefined);\n  }\n\n  /** 识别失败 / 引擎不开放", ": undefined);\n    if (voiceText && global.VoiceCorrection) global.VoiceCorrection.showVoiceReview();\n  }\n\n  /** 识别失败 / 引擎不开放"],
+    ['      absorbDictationText(text);', '      absorbDictationText(text, parsed && parsed.confidence);'],
+    ['function absorbDictationText(text) {\n    text = panelSpokenText(text);',
+      `function absorbDictationText(text, confidence) {\n    if (global.VoiceCorrection) text = global.VoiceCorrection.receive(text, 'voice', 'voice-dictation', confidence);\n    text = panelSpokenText(text);`],
+    ["      voiceText = joinVoiceParts(edited, text);\n      if (el.voiceEdit) el.voiceEdit.value = voiceText;\n      renderVoiceText();",
+      "      voiceText = joinVoiceParts(edited, text);\n      if (el.voiceEdit) el.voiceEdit.value = voiceText;\n      renderVoiceText();\n      if (global.VoiceCorrection) global.VoiceCorrection.showVoiceReview();"],
+    ["    result: function (text) {\n      if (voiceOwner === 'memo') return memoVoiceEvent('result', text);",
+      "    result: function (text, source, confidence) {\n      if (voiceOwner === 'memo') return memoVoiceEvent('result', text);"],
+    ["      var seg = String(text == null ? '' : text).trim();\n      seg = panelSpokenText(seg);",
+      "      var seg = String(text == null ? '' : text).trim();\n      if (seg && global.VoiceCorrection) seg = global.VoiceCorrection.receive(seg, 'voice', source === 'voice-web' ? source : 'voice-realtime', confidence);\n      seg = panelSpokenText(seg);"],
+    [`      var isFinal = true;
+      try {
+        var last = event.results[event.results.length - 1];
+        text = (last && last[0] && last[0].transcript) || '';
+        isFinal = !!(last && last.isFinal);`, `      var isFinal = true;
+      var confidence = null;
+      try {
+        var last = event.results[event.results.length - 1];
+        text = (last && last[0] && last[0].transcript) || '';
+        isFinal = !!(last && last.isFinal);
+        confidence = last && last[0] && last[0].confidence;`],
+    ['      if (global.VoiceHost && global.VoiceHost.result) global.VoiceHost.result(text);',
+      "      if (global.VoiceHost && global.VoiceHost.result) global.VoiceHost.result(text, 'voice-web', confidence);"],
+    ['host[name] = function (a) { voiceLog(name, a); return raw.call(this, a); };',
+      'host[name] = function (a) { voiceLog(name, a); return raw.apply(this, arguments); };'],
+    ['function openMemoSheet(id) {', 'function openMemoSheet(id) {\n    if (global.VoiceCorrection) global.VoiceCorrection.closeMemoReview();'],
+    ['    show(el.memoLayer, false);\n    memoUi.id = \'\';\n  }',
+      '    if (global.VoiceCorrection) global.VoiceCorrection.closeMemoReview();\n    show(el.memoLayer, false);\n    memoUi.id = \'\';\n  }'],
+    ['function memoVoiceAbsorb(text) {\n    memoVoicePaintText(text);',
+      `function memoVoiceAbsorb(text, prepared) {\n    var correction = global.VoiceCorrection;\n    if (!prepared) {\n      if (correction) text = correction.receive(text, 'memo', 'memo-realtime', null);\n      text = restoreVoiceNames(text);\n    }\n    var insert = memoVoice.pos + memoVoice.glue.length;\n    memoVoicePaintText(text);\n    if (correction && el.memoBodyInput) {\n      correction.anchorMemo(text, insert, el.memoBodyInput.value);\n      correction.showMemoReview();\n    }`],
+    ['if (text) memoVoiceAbsorb(restoreVoiceNames(text));', 'if (text) memoVoiceAbsorb(text);'],
+    ['          memoDictCommit(mtext);', '          memoDictCommit(mtext, mparsed && mparsed.confidence);'],
+    ['function memoDictCommit(text) {', 'function memoDictCommit(text, confidence) {'],
+    ['    var digits = spokenDigitCandidate(restoreVoiceNames(text));', `    if (global.VoiceCorrection) text = global.VoiceCorrection.receive(text, 'memo', 'memo-dictation', confidence);\n    var digits = spokenDigitCandidate(restoreVoiceNames(text));`],
+    ['    memoVoiceAbsorb(text);\n    if (memoDigits)', '    memoVoiceAbsorb(text, true);\n    if (memoDigits)']
+  ];
+  for (const [from, to] of hooks) {
+    const first = script.indexOf(from);
+    must(first >= 0 && script.indexOf(from, first + 1) < 0, `语音纠错挂钩未唯一命中：${from.slice(0, 70)}`);
+    script = script.slice(0, first) + to + script.slice(first + from.length);
+  }
+  out(name, toEol(script + '\n' + patch('voice-correction.js') + '\n' + patch('correction-ui.js'), '\r\n'));
+}
+
 /* 静态资源：assets/ 是生成物、不入库，全新克隆里只有本脚本写出的那几个文件，
    而 index.html 还引用 js/storage.js、js/ai/*、js/data/*、message-workbench.css 等，
    缺一个就是 404、页面起不来。这里先把基线 assets/ 整树复制过来（保留 js/ai、js/data 等
@@ -212,7 +262,11 @@ if (process.argv.includes('--base')) {
     .replace(/\s*<img class="auth__cover"[\s\S]*?\/>/, '')
     .replace('topbar__title">今日待办', 'topbar__title">记一下');
   out('index.html', html);
-  if (!process.env.UI_NOJS) applyApprovedWorkflow();
+  if (!process.env.UI_NOJS) {
+    applyApprovedWorkflow();
+    applyCorrectionHooks();
+    execFileSync(process.execPath, ['--check', join(ROOT, 'assets', 'js', 'app.js')], { stdio: 'inherit' });
+  }
   // 消息工作台样式本层不改，但要跟着产物一起就位（orig/ 是冻结原件，原样写出）
   out('message-workbench.css', orig('message-workbench.css'));
   console.log('已产出优化版（styles.css +%d 行，app.js +%d 行，index.html 已调整选项行，静态资源 %d 个已就位）',

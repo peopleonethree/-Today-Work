@@ -1,4 +1,4 @@
-"""Prepare the signed-channel UI11 payload from the verified UI10 release."""
+"""Prepare the signed-channel UI11 release or the voice-correction preview."""
 
 import argparse
 from hashlib import file_digest
@@ -14,19 +14,18 @@ sys.path.insert(0, str(ROOT.parent / 'lab1'))
 from build_android_test import chunks, pack_pool, signed_metadata, string_pool
 
 BASE_HASH = 'c4904e3fe595d7b0f344b57bf811feaff73a08ae765e29d7583888ab66afda6b'
+UI11_HASH = 'e63ba2b08c757c43e78f06307aaca348525155b76152ab771453f0d53b341b98'
 BRAND = '记一下'
-VERSION = '1.0.68-ui11'
-VERSION_CODE = 71
 
 
-def update_manifest(raw):
+def update_manifest(raw, previous_version, previous_code, version, code):
     data = bytearray(raw)
     parts = list(chunks(data, 8))
     _, _, pool_offset, pool_length = parts[0]
     strings = string_pool(data, pool_offset)
-    assert strings.count('1.0.68-ui10') == 1 and strings.count(BRAND) == 1
+    assert strings.count(previous_version) == 1 and strings.count(BRAND) == 1
     names = strings.copy()
-    names[names.index('1.0.68-ui10')] = VERSION
+    names[names.index(previous_version)] = version
     updated = set()
     for kind, _, offset, _ in parts:
         if kind != 0x0102:
@@ -37,8 +36,8 @@ def update_manifest(raw):
             attribute = offset + 16 + start + index * width
             name = strings[unpack_from('<I', data, attribute + 4)[0]]
             if (node, name) == ('manifest', 'versionCode'):
-                assert unpack_from('<I', data, attribute + 16)[0] == 70
-                pack_into('<I', data, attribute + 16, VERSION_CODE)
+                assert unpack_from('<I', data, attribute + 16)[0] == previous_code
+                pack_into('<I', data, attribute + 16, code)
                 updated.add(name)
             if (node, name) == ('application', 'label'):
                 assert unpack_from('<I', data, attribute + 16)[0] == strings.index(BRAND)
@@ -49,18 +48,27 @@ def update_manifest(raw):
     return result
 
 
-def build(base, output):
+def build(base, output, correction_preview=False):
+    if correction_preview:
+        expected_hash = UI11_HASH
+        versions = ('1.0.68-ui11', 71, '1.0.68-ui12-correction', 72)
+        new_assets = set()
+        web_assets = {'js/app.js'}
+    else:
+        expected_hash = BASE_HASH
+        versions = ('1.0.68-ui10', 70, '1.0.68-ui11', 71)
+        new_assets = {'brand/app-icon-192.png', 'brand/app-icon-32.png', 'todo-workflow.css', 'todo-workflow-bright.css'}
+        web_assets = new_assets | {'index.html', 'js/app.js', 'js/guide-v2.js', 'guide/01.png', 'guide/07.png'}
     with base.open('rb') as handle:
-        if file_digest(handle, 'sha256').hexdigest() != BASE_HASH:
-            raise ValueError('The original UI10 release has an unexpected SHA-256')
-    new_assets = {'brand/app-icon-192.png', 'brand/app-icon-32.png', 'todo-workflow.css', 'todo-workflow-bright.css'}
+        if file_digest(handle, 'sha256').hexdigest() != expected_hash:
+            raise ValueError('The base release has an unexpected SHA-256')
     replacements = {'assets/' + name: (ROOT / 'assets' / name).read_bytes()
-                    for name in new_assets | {'index.html', 'js/app.js', 'js/guide-v2.js', 'guide/01.png', 'guide/07.png'}}
+                    for name in web_assets}
 
     # Copy unchanged compressed entries byte-for-byte. This also keeps the
     # release delta small when replacing just web assets, icons and metadata.
     with ZipFile(base) as archive, base.open('rb') as handle, mmap(handle.fileno(), 0, access=ACCESS_READ) as source:
-        replacements['AndroidManifest.xml'] = update_manifest(archive.read('AndroidManifest.xml'))
+        replacements['AndroidManifest.xml'] = update_manifest(archive.read('AndroidManifest.xml'), *versions)
         with output.open('wb') as target:
             central = []
             central_offset = archive.start_dir
@@ -109,5 +117,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('base', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--correction-preview', action='store_true')
     args = parser.parse_args()
-    build(args.base, args.output)
+    build(args.base, args.output, args.correction_preview)

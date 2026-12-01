@@ -6,7 +6,7 @@
 
 ## 宣传视频（30 秒）
 
-https://github.com/peopleonethree/-Today-Work/raw/main/docs/promo-30s.mp4
+https://github.com/peopleonethree/Ji-Yi-Xia/raw/main/docs/promo-30s.mp4
 
 ## 它能做什么
 
@@ -17,7 +17,7 @@ https://github.com/peopleonethree/-Today-Work/raw/main/docs/promo-30s.mp4
 
 ## 下载
 
-最新安装包见 [Releases](https://github.com/peopleonethree/-Today-Work/releases)。
+最新安装包见 [Releases](https://github.com/peopleonethree/Ji-Yi-Xia/releases)。
 
 ---
 

@@ -71,9 +71,7 @@ def build(base, output, correction_preview=False, cover_only=False):
                     for name in web_assets}
     replacements[NATIVE_COVER] = replacements['assets/' + COVER]
 
-    # Copy unchanged compressed entries byte-for-byte. This also keeps the
-    # release delta small when replacing just web assets, icons and metadata.
-    with ZipFile(base) as archive, base.open('rb') as handle, mmap(handle.fileno(), 0, access=ACCESS_READ) as source:
+    with ZipFile(base) as archive:
         if cover_only:
             original = archive.read('assets/index.html').decode()
             old_cover = ('src="assets/封面.png"\n'
@@ -83,6 +81,15 @@ def build(base, output, correction_preview=False, cover_only=False):
             assert original.count(old_cover) == 1
             replacements['assets/index.html'] = original.replace(old_cover, new_cover).encode()
         replacements['AndroidManifest.xml'] = update_manifest(archive.read('AndroidManifest.xml'), *versions)
+    rewrite_apk(base, output, replacements, {'assets/' + name for name in new_assets})
+
+
+def rewrite_apk(base, output, replacements, additions):
+    """Copy unchanged compressed entries byte-for-byte and drop old signatures."""
+    replacements = replacements.copy()
+    with ZipFile(base) as archive, base.open('rb') as handle, mmap(handle.fileno(), 0, access=ACCESS_READ) as source:
+        if set(replacements) - set(archive.namelist()) != additions:
+            raise ValueError('Replacement APK entries do not match the expected additions')
         with output.open('wb') as target:
             central = []
             central_offset = archive.start_dir
@@ -113,7 +120,7 @@ def build(base, output, correction_preview=False, cover_only=False):
                 target.write(payload)
                 del payload
                 central.append(record)
-            assert set(replacements) == {'assets/' + name for name in new_assets}
+            assert set(replacements) == additions
             for name, data in sorted(replacements.items()):
                 filename = name.encode('ascii')
                 crc = zlib.crc32(data)

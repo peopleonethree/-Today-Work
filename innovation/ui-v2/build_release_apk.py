@@ -15,6 +15,7 @@ from build_android_test import chunks, pack_pool, signed_metadata, string_pool
 
 BASE_HASH = 'c4904e3fe595d7b0f344b57bf811feaff73a08ae765e29d7583888ab66afda6b'
 UI11_HASH = 'e63ba2b08c757c43e78f06307aaca348525155b76152ab771453f0d53b341b98'
+UI12_HASH = '47d86d69a3fe2036523472a73f2c5644cef4a896203f12522c3dc2858e8f0b5e'
 BRAND = '记一下'
 COVER = 'brand/startup-cover.png'
 NATIVE_COVER = 'res/drawable-nodpi/splash_cover.png'
@@ -50,8 +51,13 @@ def update_manifest(raw, previous_version, previous_code, version, code):
     return result
 
 
-def build(base, output, correction_preview=False, cover_only=False):
-    if correction_preview or cover_only:
+def build(base, output, correction_preview=False, cover_only=False, correction_release=False):
+    if correction_release:
+        expected_hash = UI12_HASH
+        versions = ('1.0.68-ui12', 73, '1.0.68-ui13', 78)
+        new_assets = set()
+        web_assets = {COVER, 'js/app.js'}
+    elif correction_preview or cover_only:
         expected_hash = UI11_HASH
         version = '1.0.68-ui11-cover' if cover_only else '1.0.68-ui12-correction'
         versions = ('1.0.68-ui11', 71, version, 72)
@@ -141,5 +147,7 @@ if __name__ == '__main__':
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--correction-preview', action='store_true')
     modes.add_argument('--cover-only', action='store_true')
+    modes.add_argument('--correction-release', action='store_true')
     args = parser.parse_args()
-    build(args.base, args.output, correction_preview=args.correction_preview, cover_only=args.cover_only)
+    build(args.base, args.output, correction_preview=args.correction_preview, cover_only=args.cover_only,
+          correction_release=args.correction_release)

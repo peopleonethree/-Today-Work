@@ -82,8 +82,38 @@ function applyCorrectionHooks() {
   const name = join('js', 'app.js');
   let script = toEol(readFileSync(join(ROOT, 'assets', name), 'utf8'), '\n');
   const hooks = [
+    [`          req.body || null, req.timeout || 20000)) return;
+      } catch (error) {
+        /* 落到 fetch */
+      }
+    }
+    fetchRequest(id, req);`, `          req.body || null, req.timeout || 20000)) {
+          return function () { delete llmNetPending[id]; };
+        }
+      } catch (error) {
+        /* 通用请求仍可回退到 fetch。 */
+      }
+    }
+    if (req.nativeOnly) {
+      delete llmNetPending[id];
+      cb('原生网络桥不可用', 0, '');
+      return;
+    }
+    fetchRequest(id, req);`],
+    ['  global.LlmNet = {', `  global.LlmNet = {
+    getPublicGlossary: function (url, timeout, cb) {
+      var builtIn = url === 'https://raw.githubusercontent.com/peopleonethree/Ji-Yi-Xia/main/shared/voice-corrections.json';
+      return legacyNetRequest({
+        method: 'GET',
+        url: builtIn ? 'https://api.github.com/repos/peopleonethree/Ji-Yi-Xia/contents/shared/voice-corrections.json?ref=main' : url,
+        headers: builtIn ? { Accept: 'application/vnd.github.raw+json' } : {},
+        timeout: timeout,
+        nativeOnly: true
+      }, cb);
+    },`],
     ['function openVoiceLayer(keep) {\n    if (!keep) {', `function openVoiceLayer(keep) {\n    if (!keep) {\n      if (global.VoiceCorrection) global.VoiceCorrection.reset('voice');`],
     ['function closeVoiceLayer() {', `function closeVoiceLayer() {\n    if (global.VoiceCorrection) { global.VoiceCorrection.closeVoiceReview(); global.VoiceCorrection.reset('voice'); }`],
+    ["    if (!quiet) toast('已取消语音输入');", "    if (!quiet) {\n      clearVoiceDraft();\n      toast('已取消语音输入');\n    }"],
     [": undefined);\n  }\n\n  /** 识别失败 / 引擎不开放", ": undefined);\n    if (voiceText && global.VoiceCorrection) global.VoiceCorrection.showVoiceReview();\n  }\n\n  /** 识别失败 / 引擎不开放"],
     ['      absorbDictationText(text);', '      absorbDictationText(text, parsed && parsed.confidence);'],
     ['function absorbDictationText(text) {\n    text = panelSpokenText(text);',

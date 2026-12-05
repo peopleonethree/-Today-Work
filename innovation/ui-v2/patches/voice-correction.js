@@ -3,6 +3,8 @@
 
   var HISTORY = 'voiceCorrectionHistory';
   var SHARED = 'voiceCorrectionShared';
+  var RULE_SOURCE = 'voiceCorrectionRuleSource';
+  var RULE_SOURCES = ['local', 'shared', 'both'];
   var MAX_TEXT = 8000;
   var MAX_RULES = 500;
   var KINDS = ['person', 'place', 'time', 'number', 'term', 'phrase', 'other'];
@@ -10,6 +12,15 @@
 
   function read(key, fallback) {
     return global.AppStorage.read(key, fallback);
+  }
+
+  function getRuleSource() {
+    var value = read(RULE_SOURCE, 'both');
+    return RULE_SOURCES.indexOf(value) === -1 ? 'both' : value;
+  }
+
+  function setRuleSource(value) {
+    return RULE_SOURCES.indexOf(value) !== -1 && global.AppStorage.write(RULE_SOURCE, value) === true;
   }
 
   function clipped(value, limit) {
@@ -94,29 +105,67 @@
     return { schemaVersion: 1, rules: rules.map(function (rule) { return plainRule(rule, false); }) };
   }
 
-  function mergePublic(payload, local, source) {
+  function parsePublic(payload) {
     if (!payload || payload.schemaVersion !== 1 || !Array.isArray(payload.rules) || payload.rules.length > MAX_RULES ||
         Object.keys(payload).some(function (k) { return k !== 'schemaVersion' && k !== 'rules'; })) throw new Error('共享词表格式或版本不受支持');
-    var incoming = payload.rules.map(function (rule) { return plainRule(rule, true); });
+    return payload.rules.map(function (rule) { return plainRule(rule, true); });
+  }
+
+  function resolvePublic(incoming, local, cachedConflicts) {
     var mapping = new Map();
-    (local || []).concat(incoming).forEach(function (rule) {
+    (local || []).filter(function (rule) { return rule.enabled !== false; }).concat(incoming).forEach(function (rule) {
       (rule.wrong || []).concat(rule.correct).forEach(function (term) {
         if (!mapping.has(term)) mapping.set(term, new Set());
         mapping.get(term).add(rule.correct);
       });
     });
-    var conflicts = [];
+    var conflicts = new Map();
     var rules = [];
     incoming.forEach(function (rule) {
       var clean = rule.wrong.filter(function (alias) {
-        if (mapping.get(alias).size <= 1) return true;
-        conflicts.push({ alias: alias, proposed: rule.correct, alternatives: Array.from(mapping.get(alias)) });
+        var alternatives = mapping.get(alias);
+        if (alternatives.size <= 1) return true;
+        if (!conflicts.has(alias)) {
+          conflicts.set(alias, { alias: alias, proposed: rule.correct, alternatives: Array.from(alternatives) });
+        }
         return false;
       });
       if (clean.length) rules.push({ id: 'shared:' + rule.kind + ':' + rule.correct, kind: rule.kind,
         correct: rule.correct, wrong: clean, enabled: true });
     });
-    return { source: String(source || ''), syncedAt: Date.now(), rules: rules, conflicts: conflicts };
+    (cachedConflicts || []).forEach(function (entry) {
+      var current = conflicts.get(entry.alias);
+      if (current) {
+        current.alternatives = Array.from(new Set(current.alternatives.concat(entry.alternatives)));
+      } else {
+        conflicts.set(entry.alias, Object.assign({}, entry));
+      }
+    });
+    return { rules: rules, conflicts: Array.from(conflicts.values()) };
+  }
+
+  function mergePublic(payload, local, source) {
+    return Object.assign({ source: String(source || ''), syncedAt: Date.now() }, resolvePublic(parsePublic(payload), local));
+  }
+
+  function readShared(local) {
+    var cache = read(SHARED, {});
+    var hasFullList = Array.isArray(cache.publicRules);
+    // 旧缓存只存下了当时无冲突的规则，下一次同步即可补齐。
+    var resolved = hasFullList ? resolvePublic(cache.publicRules, local) :
+      resolvePublic(cache.rules || [], local, cache.conflicts);
+    return Object.assign({ source: cache.source, syncedAt: cache.syncedAt }, resolved);
+  }
+
+  function activeRules(local) {
+    var mode = getRuleSource();
+    if (mode === 'local') return local;
+    if (mode === 'shared') return readShared([]).rules;
+    return local.concat(readShared(local).rules);
+  }
+
+  function localRulesForPublic() {
+    return getRuleSource() === 'shared' ? [] : global.VoiceArchive.load().entries;
   }
 
   function userId() {
@@ -127,8 +176,7 @@
   var pending = { voice: [], memo: null };
   function receive(raw, channel, source, confidence) {
     var archive = global.VoiceArchive.load();
-    var shared = read(SHARED, { rules: [] });
-    var used = archive.settings.auto ? applyExact(raw, archive.entries.concat(shared.rules || [])) : { text: raw, applied: [] };
+    var used = archive.settings.auto ? applyExact(raw, activeRules(archive.entries)) : { text: raw, applied: [] };
     var event = { raw: String(raw || ''), corrected: String(used.text || ''), userId: userId(),
       scene: channel === 'memo' ? '笔记' : '待办语音转写', source: source, confidence: confidence,
       trigger: 'automatic', confirmed: false, fixCount: used.applied.length,
@@ -157,7 +205,9 @@
     exportPublic: exportPublic,
     mergePublic: mergePublic,
     currentUser: userId,
-    shared: function () { return read(SHARED, { rules: [], conflicts: [] }); },
+    getRuleSource: getRuleSource,
+    setRuleSource: setRuleSource,
+    shared: function () { return readShared(localRulesForPublic()); },
     receive: receive,
     pending: pending,
     reset: function (channel) { pending[channel] = channel === 'voice' ? [] : null; },
@@ -167,9 +217,13 @@
       }
     },
     syncPublic: function (payload, source) {
-      var next = mergePublic(payload, global.VoiceArchive.load().entries, source);
-      if (!global.AppStorage.write(SHARED, next)) throw new Error('共享缓存保存失败，保留了旧版本');
-      return next;
+      var metadata = { source: String(source || ''), syncedAt: Date.now() };
+      var incoming = parsePublic(payload);
+      var resolved = resolvePublic(incoming, localRulesForPublic());
+      if (!global.AppStorage.write(SHARED, Object.assign({ publicRules: incoming }, metadata))) {
+        throw new Error('共享缓存保存失败，保留了旧版本');
+      }
+      return Object.assign(metadata, resolved);
     },
     notify: notify
   };
